@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gesture Particles — Immersive 3D Hand Control</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+
+  <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js" crossorigin="anonymous"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.168.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.168.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <!-- MediaPipe Hands -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #050510;
+      --panel-bg: rgba(5, 5, 20, 0.82);
+      --panel-border: rgba(80, 200, 255, 0.25);
+      --glow-cyan: #00e5ff;
+      --glow-purple: #b040ff;
+      --glow-pink: #ff2d78;
+      --text-primary: #e0f4ff;
+      --text-muted: rgba(180, 220, 255, 0.55);
+      --font-hud: 'Share Tech Mono', monospace;
+      --font-title: 'Orbitron', sans-serif;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font-hud);
+    }
+
+    #canvas-container {
+      position: fixed; inset: 0;
+      z-index: 0;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* ── Loading Screen ── */
+    #loading-screen {
+      position: fixed; inset: 0; z-index: 100;
+      background: var(--bg);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 24px;
+      transition: opacity 0.8s ease;
+    }
+    #loading-screen.hidden { opacity: 0; pointer-events: none; }
+
+    .loading-title {
+      font-family: var(--font-title);
+      font-size: clamp(1.6rem, 4vw, 3rem);
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      background: linear-gradient(135deg, var(--glow-cyan), var(--glow-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: none;
+      filter: drop-shadow(0 0 18px rgba(0,229,255,0.5));
+    }
+
+    .loading-subtitle {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+      text-align: center;
+      max-width: 380px;
+      line-height: 1.6;
+    }
+
+    .loading-spinner {
+      width: 56px; height: 56px;
+      border: 3px solid rgba(0,229,255,0.15);
+      border-top-color: var(--glow-cyan);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-status {
+      font-size: 0.75rem;
+      color: var(--glow-cyan);
+      letter-spacing: 0.1em;
+      min-height: 1.2em;
+    }
+
+    #cam-btn {
+      padding: 12px 32px;
+      background: transparent;
+      border: 1px solid var(--glow-cyan);
+      color: var(--glow-cyan);
+      font-family: var(--font-hud);
+      font-size: 0.85rem;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+    #cam-btn:hover {
+      background: rgba(0,229,255,0.1);
+      box-shadow: 0 0 18px rgba(0,229,255,0.35);
+    }
+
+    /* ── Tutorial Overlay ── */
+    #tutorial {
+      position: fixed; inset: 0; z-index: 90;
+      background: rgba(5,5,16,0.92);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 28px;
+      padding: 24px;
+      transition: opacity 0.5s ease;
+    }
+    #tutorial.hidden { opacity: 0; pointer-events: none; }
+
+    .tutorial-title {
+      font-family: var(--font-title);
+      font-size: clamp(1.1rem, 2.5vw, 1.8rem);
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--glow-cyan);
+      text-shadow: 0 0 20px rgba(0,229,255,0.6);
+    }
+
+    .gesture-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 14px;
+      max-width: 860px;
+      width: 100%;
+    }
+
+    .gesture-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 16px 14px;
+      text-align: center;
+      display: flex; flex-direction: column;
+      align-items: center; gap: 8px;
+    }
+
+    .gesture-icon {
+      font-size: 2rem;
+      line-height: 1;
+      filter: drop-shadow(0 0 8px rgba(0,229,255,0.5));
+    }
+
+    .gesture-name {
+      font-family: var(--font-title);
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      color: var(--glow-cyan);
+      text-transform: uppercase;
+    }
+
+    .gesture-desc {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .tutorial-keys {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+      text-align: center;
+    }
+    .tutorial-keys kbd {
+      display: inline-block;
+      padding: 2px 7px;
+      border: 1px solid rgba(0,229,255,0.3);
+      border-radius: 3px;
+      color: var(--glow-cyan);
+      font-family: var(--font-hud);
+      font-size: 0.75rem;
+      margin: 0 3px;
+    }
+
+    #tutorial-close {
+      padding: 10px 36px;
+      background: transparent;
+      border: 1px solid var(--glow-cyan);
+      color: var(--glow-cyan);
+      font-family: var(--font-hud);
+      font-size: 0.85rem;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+    #tutorial-close:hover {
+      background: rgba(0,229,255,0.12);
+      box-shadow: 0 0 18px rgba(0,229,255,0.4);
+    }
+
+    /* ── HUD ── */
+    #hud {
+      position: fixed;
+      top: 16px; left: 16px;
+      z-index: 50;
+      display: flex; flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .hud-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      padding: 10px 14px;
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+      min-width: 200px;
+    }
+
+    .hud-row {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      line-height: 1.8;
+    }
+
+    .hud-label { color: var(--text-muted); }
+    .hud-value { color: var(--glow-cyan); font-weight: bold; }
+    .hud-gesture { color: #ffdd57; }
+
+    .hud-divider {
+      height: 1px;
+      background: var(--panel-border);
+      margin: 6px 0;
+    }
+
+    /* Theme buttons */
+    .theme-grid {
+      display: flex; flex-wrap: wrap; gap: 5px;
+      margin-top: 4px;
+    }
+
+    .theme-btn {
+      padding: 4px 9px;
+      font-family: var(--font-hud);
+      font-size: 0.65rem;
+      letter-spacing: 0.08em;
+      border-radius: 3px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: rgba(255,255,255,0.05);
+      color: var(--text-muted);
+    }
+    .theme-btn.active {
+      border-color: var(--glow-cyan);
+      color: var(--glow-cyan);
+      background: rgba(0,229,255,0.1);
+      box-shadow: 0 0 8px rgba(0,229,255,0.3);
+    }
+
+    /* Sliders */
+    .slider-row {
+      display: flex; flex-direction: column; gap: 3px;
+      margin-top: 4px;
+    }
+    .slider-label {
+      display: flex; justify-content: space-between;
+      font-size: 0.65rem;
+      color: var(--text-muted);
+    }
+    .slider-label span { color: var(--glow-cyan); }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 100%; height: 3px;
+      background: rgba(0,229,255,0.2);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: var(--glow-cyan);
+      box-shadow: 0 0 6px rgba(0,229,255,0.7);
+      cursor: pointer;
+    }
+
+    /* Control buttons */
+    .ctrl-row {
+      display: flex; gap: 6px; margin-top: 4px;
+    }
+    .ctrl-btn {
+      flex: 1;
+      padding: 5px 8px;
+      font-family: var(--font-hud);
+      font-size: 0.65rem;
+      letter-spacing: 0.06em;
+      border-radius: 3px;
+      border: 1px solid var(--panel-border);
+      background: rgba(255,255,255,0.04);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .ctrl-btn:hover, .ctrl-btn.active {
+      border-color: var(--glow-cyan);
+      color: var(--glow-cyan);
+      background: rgba(0,229,255,0.08);
+    }
+
+    /* ── Webcam PiP ── */
+    #webcam-pip {
+      position: fixed;
+      bottom: 16px; right: 16px;
+      z-index: 50;
+      width: 200px;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      overflow: hidden;
+      display: none;
+      box-shadow: 0 0 20px rgba(0,229,255,0.2);
+    }
+    #webcam-pip.visible { display: block; }
+    #webcam-pip video {
+      width: 100%; display: block;
+      transform: scaleX(-1);
+    }
+    #webcam-pip-label {
+      position: absolute;
+      top: 6px; left: 8px;
+      font-size: 0.6rem;
+      color: var(--glow-cyan);
+      letter-spacing: 0.08em;
+      text-shadow: 0 0 6px rgba(0,229,255,0.8);
+    }
+
+    /* ── Footer ── */
+    #footer {
+      position: fixed;
+      bottom: 10px; left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      font-size: 0.62rem;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #footer a {
+      color: var(--glow-cyan);
+      text-decoration: none;
+      pointer-events: auto;
+      opacity: 0.7;
+      transition: opacity 0.2s;
+    }
+    #footer a:hover { opacity: 1; }
+
+    /* ── Gesture indicator ── */
+    #gesture-indicator {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 40;
+      font-family: var(--font-title);
+      font-size: clamp(1rem, 3vw, 1.8rem);
+      letter-spacing: 0.15em;
+      color: var(--glow-cyan);
+      text-shadow: 0 0 30px rgba(0,229,255,0.8);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      text-transform: uppercase;
+    }
+    #gesture-indicator.show { opacity: 1; }
+
+    /* ── No-cam fallback notice ── */
+    #nocam-notice {
+      position: fixed;
+      bottom: 40px; left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      background: var(--panel-bg);
+      border: 1px solid rgba(255,100,100,0.3);
+      border-radius: 6px;
+      padding: 8px 18px;
+      font-size: 0.72rem;
+      color: rgba(255,150,150,0.8);
+      letter-spacing: 0.06em;
+      display: none;
+    }
+    #nocam-notice.visible { display: block; }
+  </style>
+</head>
+<body>
+
+<!-- Canvas container -->
+<div id="canvas-container"></div>
+
+<!-- Loading Screen -->
+<div id="loading-screen">
+  <div class="loading-title">GESTURE PARTICLES</div>
+  <div class="loading-subtitle">Immersive 3D particle system controlled by your hands. Allow camera access to begin.</div>
+  <div class="loading-spinner"></div>
+  <div class="loading-status" id="loading-status">Initializing…</div>
+  <button id="cam-btn">ENABLE CAMERA</button>
+</div>
+
+<!-- Tutorial Overlay -->
+<div id="tutorial" class="hidden">
+  <div class="tutorial-title">✦ GESTURE CONTROLS ✦</div>
+  <div class="gesture-grid">
+    <div class="gesture-card">
+      <div class="gesture-icon">🖐️</div>
+      <div class="gesture-name">Open Palm</div>
+      <div class="gesture-desc">Explode particles outward in a burst</div>
+    </div>
+    <div class="gesture-card">
+      <div class="gesture-icon">✊</div>
+      <div class="gesture-name">Closed Fist</div>
+      <div class="gesture-desc">Pull particles toward your hand</div>
+    </div>
+    <div class="gesture-card">
+      <div class="gesture-icon">🤌</div>
+      <div class="gesture-name">Pinch</div>
+      <div class="gesture-desc">Emit a continuous stream of particles</div>
+    </div>
+    <div class="gesture-card">
+      <div class="gesture-icon">☝️</div>
+      <div class="gesture-name">Point</div>
+      <div class="gesture-desc">Paint particles as you move</div>
+    </div>
+    <div class="gesture-card">
+      <div class="gesture-icon">🙌</div>
+      <div class="gesture-name">Two Hands</div>
+      <div class="gesture-desc">Scale &amp; rotate the particle system</div>
+    </div>
+    <div class="gesture-card">
+      <div class="gesture-icon">👋</div>
+      <div class="gesture-name">Swipe</div>
+      <div class="gesture-desc">Create a shockwave ripple</div>
+    </div>
+  </div>
+  <div class="tutorial-keys">
+    <kbd>SPACE</kbd> Reset &nbsp;|&nbsp;
+    <kbd>T</kbd> Theme &nbsp;|&nbsp;
+    <kbd>G</kbd> Gravity &nbsp;|&nbsp;
+    <kbd>M</kbd> Mouse Mode
+  </div>
+  <button id="tutorial-close">GOT IT — LET'S GO</button>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-panel">
+    <div class="hud-row"><span class="hud-label">FPS</span><span class="hud-value" id="hud-fps">--</span></div>
+    <div class="hud-row"><span class="hud-label">PARTICLES</span><span class="hud-value" id="hud-count">0</span></div>
+    <div class="hud-row"><span class="hud-label">GESTURE</span><span class="hud-gesture" id="hud-gesture">—</span></div>
+    <div class="hud-row"><span class="hud-label">GRAVITY</span><span class="hud-value" id="hud-gravity">ON</span></div>
+    <div class="hud-divider"></div>
+    <div class="hud-row"><span class="hud-label">THEME</span></div>
+    <div class="theme-grid" id="theme-grid"></div>
+  </div>
+
+  <div class="hud-panel">
+    <div class="slider-row">
+      <div class="slider-label">SENSITIVITY <span id="sens-val">5</span></div>
+      <input type="range" id="sens-slider" min="1" max="10" value="5" />
+    </div>
+    <div class="slider-row" style="margin-top:8px">
+      <div class="slider-label">INTENSITY <span id="int-val">5</span></div>
+      <input type="range" id="int-slider" min="1" max="10" value="5" />
+    </div>
+    <div class="ctrl-row" style="margin-top:8px">
+      <button class="ctrl-btn" id="btn-webcam">📷 WEBCAM</button>
+      <button class="ctrl-btn" id="btn-reset">↺ RESET</button>
+      <button class="ctrl-btn" id="btn-tutorial">? HELP</button>
+    </div>
+  </div>
+</div>
+
+<!-- Webcam PiP -->
+<div id="webcam-pip">
+  <video id="pip-video" autoplay muted playsinline></video>
+  <div id="webcam-pip-label">LIVE</div>
+</div>
+
+<!-- Gesture flash indicator -->
+<div id="gesture-indicator"></div>
+
+<!-- No-cam notice -->
+<div id="nocam-notice" id="nocam-notice">⚠ No camera — using mouse controls</div>
+
+<!-- Footer -->
+<div id="footer">
+  Built with ♥ using <a href="https://caffeine.ai/?utm_source=Caffeine-footer&utm_medium=referral&utm_content=gesture-particles" target="_blank" rel="noopener">caffeine.ai</a>
+  &nbsp;·&nbsp; © <span id="footer-year"></span>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+// ─────────────────────────────────────────────
+// CONSTANTS & CONFIG
+// ─────────────────────────────────────────────
+const MAX_PARTICLES = 60000;
+const FLOOR_Y = -8;
+const SCENE_SCALE = 12;
+
+document.getElementById('footer-year').textContent = new Date().getFullYear();
+
+// ─────────────────────────────────────────────
+// THEMES
+// ─────────────────────────────────────────────
+const THEMES = {
+  galaxy: {
+    name: 'GALAXY',
+    colors: [[0.55,0.1,1],[0.8,0.2,1],[0.3,0.5,1],[1,0.3,0.8],[0.1,0.8,1]],
+    spawnSpeed: 1.0, gravity: 0.3, turbulence: 0.8,
+    accentHex: '#b040ff'
+  },
+  fire: {
+    name: 'FIRE',
+    colors: [[1,0.05,0],[1,0.35,0],[1,0.7,0],[1,1,0.2],[0.9,0.1,0]],
+    spawnSpeed: 1.4, gravity: -0.15, turbulence: 0.5,
+    accentHex: '#ff5500'
+  },
+  ocean: {
+    name: 'OCEAN',
+    colors: [[0,0.5,1],[0,0.8,0.9],[0,1,0.7],[0.1,0.4,0.8],[0.4,0.9,1]],
+    spawnSpeed: 0.8, gravity: 0.2, turbulence: 0.6,
+    accentHex: '#00e5ff'
+  },
+  neon: {
+    name: 'NEON',
+    colors: [[1,0,0.5],[0,1,0.5],[1,1,0],[0,0.5,1],[1,0,1]],
+    spawnSpeed: 1.2, gravity: 0.1, turbulence: 1.0,
+    accentHex: '#ff2d78'
+  },
+  rainbow: {
+    name: 'RAINBOW',
+    colors: [[1,0,0],[1,0.5,0],[1,1,0],[0,1,0],[0,0.5,1],[0.5,0,1]],
+    spawnSpeed: 1.0, gravity: 0.25, turbulence: 0.7,
+    accentHex: '#ffdd57'
+  }
+};
+
+const THEME_KEYS = Object.keys(THEMES);
+let currentThemeIdx = 0;
+let currentTheme = THEMES[THEME_KEYS[0]];
+let targetTheme = currentTheme;
+let themeBlend = 1.0;
+
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+let gravityEnabled = true;
+let sensitivity = 5;
+let intensity = 5;
+let webcamVisible = false;
+let mouseMode = false;
+let mousePos = { x: 0, y: 0 };
+let mouseDown = false;
+let mouseButton = 0;
+
+// ─────────────────────────────────────────────
+// THREE.JS SETUP
+// ─────────────────────────────────────────────
+const container = document.getElementById('canvas-container');
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050510);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.set(0, 2, 18);
+camera.lookAt(0, 0, 0);
+
+// ─────────────────────────────────────────────
+// POST-PROCESSING
+// ─────────────────────────────────────────────
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  1.2, 0.5, 0.15
+);
+composer.addPass(bloomPass);
+
+// Motion blur via afterimage-style shader
+const motionBlurShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    tPrev: { value: null },
+    blendFactor: { value: 0.85 }
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform sampler2D tPrev;
+    uniform float blendFactor;
+    varying vec2 vUv;
+    void main() {
+      vec4 curr = texture2D(tDiffuse, vUv);
+      vec4 prev = texture2D(tPrev, vUv);
+      gl_FragColor = mix(curr, prev, blendFactor * 0.35);
+    }
+  `
+};
+
+// We'll use a simple render target for motion blur
+const prevRT = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight);
+const motionBlurPass = new ShaderPass(motionBlurShader);
+motionBlurPass.uniforms.tPrev.value = prevRT.texture;
+composer.addPass(motionBlurPass);
+
+const outputPass = new OutputPass();
+composer.addPass(outputPass);
+
+// ─────────────────────────────────────────────
+// STAR FIELD
+// ─────────────────────────────────────────────
+function createStarField() {
+  const count = 3000;
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  const sizes = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    const r = 80 + Math.random() * 120;
+    pos[i*3]   = r * Math.sin(phi) * Math.cos(theta);
+    pos[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+    pos[i*3+2] = r * Math.cos(phi);
+    sizes[i] = 0.5 + Math.random() * 1.5;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 } },
+    vertexShader: `
+      attribute float size;
+      varying float vAlpha;
+      uniform float time;
+      void main() {
+        vAlpha = 0.4 + 0.3 * sin(time * 0.5 + position.x * 0.1);
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = size * (300.0 / -mvPos.z);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      varying float vAlpha;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        if (d > 0.5) discard;
+        float alpha = (1.0 - d * 2.0) * vAlpha;
+        gl_FragColor = vec4(0.8, 0.9, 1.0, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+
+  return new THREE.Points(geo, mat);
+}
+
+const stars = createStarField();
+scene.add(stars);
+
+// ─────────────────────────────────────────────
+// PARTICLE SYSTEM
+// ─────────────────────────────────────────────
+const positions   = new Float32Array(MAX_PARTICLES * 3);
+const velocities  = new Float32Array(MAX_PARTICLES * 3);
+const colors      = new Float32Array(MAX_PARTICLES * 3);
+const sizes       = new Float32Array(MAX_PARTICLES);
+const lifetimes   = new Float32Array(MAX_PARTICLES);
+const maxLifetimes = new Float32Array(MAX_PARTICLES);
+const alive       = new Uint8Array(MAX_PARTICLES);
+
+// Pool management
+let poolHead = 0;
+const freeList = [];
+for (let i = 0; i < MAX_PARTICLES; i++) freeList.push(i);
+
+function allocParticle() {
+  if (freeList.length === 0) return -1;
+  return freeList.pop();
+}
+
+function freeParticle(i) {
+  alive[i] = 0;
+  lifetimes[i] = 0;
+  sizes[i] = 0;
+  freeList.push(i);
+}
+
+let activeCount = 0;
+
+// Geometry & material
+const particleGeo = new THREE.BufferGeometry();
+const posAttr   = new THREE.BufferAttribute(positions, 3);
+const colAttr   = new THREE.BufferAttribute(colors, 3);
+const sizeAttr  = new THREE.BufferAttribute(sizes, 1);
+const lifeAttr  = new THREE.BufferAttribute(lifetimes, 1);
+
+posAttr.setUsage(THREE.DynamicDrawUsage);
+colAttr.setUsage(THREE.DynamicDrawUsage);
+sizeAttr.setUsage(THREE.DynamicDrawUsage);
+lifeAttr.setUsage(THREE.DynamicDrawUsage);
+
+particleGeo.setAttribute('position', posAttr);
+particleGeo.setAttribute('color', colAttr);
+particleGeo.setAttribute('size', sizeAttr);
+particleGeo.setAttribute('lifetime', lifeAttr);
+particleGeo.setDrawRange(0, MAX_PARTICLES);
+
+const particleMat = new THREE.ShaderMaterial({
+  uniforms: {
+    time: { value: 0 },
+    themeBlend: { value: 1.0 }
+  },
+  vertexShader: `
+    attribute float size;
+    attribute float lifetime;
+    attribute vec3 color;
+    varying vec3 vColor;
+    varying float vAlpha;
+    varying float vLife;
+    void main() {
+      vColor = color;
+      vLife = lifetime;
+      // Fade in/out
+      float fadeIn  = smoothstep(0.0, 0.1, lifetime);
+      float fadeOut = smoothstep(0.0, 0.25, 1.0 - lifetime);
+      vAlpha = fadeIn * fadeOut;
+      vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+      float dist = -mvPos.z;
+      gl_PointSize = size * (500.0 / dist) * vAlpha;
+      gl_Position = projectionMatrix * mvPos;
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vColor;
+    varying float vAlpha;
+    varying float vLife;
+    void main() {
+      vec2 uv = gl_PointCoord - 0.5;
+      float d = length(uv);
+      if (d > 0.5) discard;
+      // Soft glow core
+      float core = 1.0 - smoothstep(0.0, 0.25, d);
+      float glow = 1.0 - smoothstep(0.0, 0.5, d);
+      float alpha = (core * 0.9 + glow * 0.4) * vAlpha;
+      vec3 brightColor = vColor + vec3(core * 0.4);
+      gl_FragColor = vec4(brightColor, alpha);
+    }
+  `,
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  vertexColors: true
+});
+
+const particles = new THREE.Points(particleGeo, particleMat);
+scene.add(particles);
+
+// ─────────────────────────────────────────────
+// PARTICLE SPAWN HELPERS
+// ─────────────────────────────────────────────
+function getThemeColor(theme, t) {
+  const cols = theme.colors;
+  const idx = t * (cols.length - 1);
+  const lo = Math.floor(idx);
+  const hi = Math.min(lo + 1, cols.length - 1);
+  const f = idx - lo;
+  return [
+    cols[lo][0] + (cols[hi][0] - cols[lo][0]) * f,
+    cols[lo][1] + (cols[hi][1] - cols[lo][1]) * f,
+    cols[lo][2] + (cols[hi][2] - cols[lo][2]) * f
+  ];
+}
+
+function spawnParticle(x, y, z, vx, vy, vz, life, sizeVal, colorT) {
+  const i = allocParticle();
+  if (i < 0) return;
+  alive[i] = 1;
+  positions[i*3]   = x;
+  positions[i*3+1] = y;
+  positions[i*3+2] = z;
+  velocities[i*3]   = vx;
+  velocities[i*3+1] = vy;
+  velocities[i*3+2] = vz;
+  maxLifetimes[i] = life;
+  lifetimes[i] = 0.001;
+  sizes[i] = sizeVal;
+  const col = getThemeColor(currentTheme, colorT !== undefined ? colorT : Math.random());
+  colors[i*3]   = col[0];
+  colors[i*3+1] = col[1];
+  colors[i*3+2] = col[2];
+  activeCount++;
+}
+
+function spawnBurst(cx, cy, cz, count, speed) {
+  const n = Math.floor(count * (intensity / 5));
+  for (let k = 0; k < n; k++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    const s = speed * (0.5 + Math.random() * 0.5);
+    spawnParticle(
+      cx + (Math.random()-0.5)*0.3,
+      cy + (Math.random()-0.5)*0.3,
+      cz + (Math.random()-0.5)*0.3,
+      Math.sin(phi)*Math.cos(theta)*s,
+      Math.sin(phi)*Math.sin(theta)*s,
+      Math.cos(phi)*s,
+      1.5 + Math.random() * 2.0,
+      0.8 + Math.random() * 1.2,
+      Math.random()
+    );
+  }
+}
+
+function spawnStream(cx, cy, cz, count) {
+  const n = Math.floor(count * (intensity / 5));
+  for (let k = 0; k < n; k++) {
+    spawnParticle(
+      cx + (Math.random()-0.5)*0.2,
+      cy + (Math.random()-0.5)*0.2,
+      cz + (Math.random()-0.5)*0.2,
+      (Math.random()-0.5)*1.5,
+      (Math.random()-0.5)*1.5 + 0.5,
+      (Math.random()-0.5)*1.5,
+      0.8 + Math.random() * 1.2,
+      0.5 + Math.random() * 0.8,
+      Math.random()
+    );
+  }
+}
+
+function spawnAmbient(dt) {
+  const n = Math.floor(8 * dt * 60 * (intensity / 5));
+  for (let k = 0; k < n; k++) {
+    const x = (Math.random()-0.5) * 16;
+    const y = (Math.random()-0.5) * 8;
+    const z = (Math.random()-0.5) * 8;
+    spawnParticle(x, y, z,
+      (Math.random()-0.5)*0.3,
+      (Math.random()-0.5)*0.3 + 0.1,
+      (Math.random()-0.5)*0.3,
+      2 + Math.random() * 3,
+      0.3 + Math.random() * 0.6,
+      Math.random()
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// NOISE (simple 3D value noise)
+// ─────────────────────────────────────────────
+function hash(n) {
+  return (Math.sin(n) * 43758.5453123) % 1;
+}
+function noise3(x, y, z) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const ux = fx*fx*(3-2*fx), uy = fy*fy*(3-2*fy), uz = fz*fz*(3-2*fz);
+  const n000 = hash(ix + iy*57 + iz*113);
+  const n100 = hash(ix+1 + iy*57 + iz*113);
+  const n010 = hash(ix + (iy+1)*57 + iz*113);
+  const n110 = hash(ix+1 + (iy+1)*57 + iz*113);
+  const n001 = hash(ix + iy*57 + (iz+1)*113);
+  const n101 = hash(ix+1 + iy*57 + (iz+1)*113);
+  const n011 = hash(ix + (iy+1)*57 + (iz+1)*113);
+  const n111 = hash(ix+1 + (iy+1)*57 + (iz+1)*113);
+  return n000*(1-ux)*(1-uy)*(1-uz) + n100*ux*(1-uy)*(1-uz) +
+         n010*(1-ux)*uy*(1-uz) + n110*ux*uy*(1-uz) +
+         n001*(1-ux)*(1-uy)*uz + n101*ux*(1-uy)*uz +
+         n011*(1-ux)*uy*uz + n111*ux*uy*uz;
+}
+
+// ─────────────────────────────────────────────
+// HAND STATE
+// ─────────────────────────────────────────────
+const handState = [
+  { pos: new THREE.Vector3(), prevPos: new THREE.Vector3(), vel: new THREE.Vector3(),
+    gesture: 'none', active: false, smoothLM: null },
+  { pos: new THREE.Vector3(), prevPos: new THREE.Vector3(), vel: new THREE.Vector3(),
+    gesture: 'none', active: false, smoothLM: null }
+];
+
+let lastGestureFlash = '';
+let gestureFlashTimer = 0;
+
+// ─────────────────────────────────────────────
+// GESTURE RECOGNITION
+// ─────────────────────────────────────────────
+function fingerExtended(lm, tip, pip) {
+  return lm[tip].y < lm[pip].y - 0.03;
+}
+
+function detectGesture(lm) {
+  const thumbTip = lm[4], indexTip = lm[8];
+  const pinchDist = Math.hypot(thumbTip.x - indexTip.x, thumbTip.y - indexTip.y);
+
+  const indexExt  = fingerExtended(lm, 8, 6);
+  const middleExt = fingerExtended(lm, 12, 10);
+  const ringExt   = fingerExtended(lm, 16, 14);
+  const pinkyExt  = fingerExtended(lm, 20, 18);
+  const thumbExt  = lm[4].x < lm[3].x - 0.02 || lm[4].x > lm[3].x + 0.02;
+
+  const allExtended = indexExt && middleExt && ringExt && pinkyExt;
+  const allCurled   = !indexExt && !middleExt && !ringExt && !pinkyExt;
+
+  if (pinchDist < 0.06 * (sensitivity / 5)) return 'pinch';
+  if (allExtended) return 'palm';
+  if (allCurled) return 'fist';
+  if (indexExt && !middleExt && !ringExt && !pinkyExt) return 'point';
+  return 'none';
+}
+
+// ─────────────────────────────────────────────
+// LANDMARK → SCENE COORDS
+// ─────────────────────────────────────────────
+function landmarkToScene(lm) {
+  // Flip X (mirror), map [0,1] to scene space
+  const x = -(lm.x - 0.5) * SCENE_SCALE;
+  const y = -(lm.y - 0.5) * SCENE_SCALE * 0.7;
+  const z = -lm.z * SCENE_SCALE * 0.5;
+  return new THREE.Vector3(x, y, z);
+}
+
+// ─────────────────────────────────────────────
+// SHOCKWAVE STATE
+// ─────────────────────────────────────────────
+const shockwaves = [];
+
+function triggerShockwave(cx, cy, cz) {
+  shockwaves.push({ x: cx, y: cy, z: cz, radius: 0, strength: 6 * (intensity/5) });
+}
+
+// ─────────────────────────────────────────────
+// PARTICLE UPDATE
+// ─────────────────────────────────────────────
+let time = 0;
+let systemScale = 1.0;
+let systemRotY = 0;
+let prevHandDist = null;
+let prevHandAngle = null;
+
+function updateParticles(dt) {
+  const gravY = gravityEnabled ? -2.5 * currentTheme.gravity : 0;
+  const windX = Math.sin(time * 0.3) * 0.15;
+  const turbScale = currentTheme.turbulence;
+  let count = 0;
+
+  for (let i = 0; i < MAX_PARTICLES; i++) {
+    if (!alive[i]) continue;
+    count++;
+
+    // Advance lifetime
+    lifetimes[i] += dt / maxLifetimes[i];
+    if (lifetimes[i] >= 1.0) {
+      freeParticle(i);
+      activeCount = Math.max(0, activeCount - 1);
+      continue;
+    }
+
+    let px = positions[i*3], py = positions[i*3+1], pz = positions[i*3+2];
+    let vx = velocities[i*3], vy = velocities[i*3+1], vz = velocities[i*3+2];
+
+    // Gravity & wind
+    vy += gravY * dt;
+    vx += windX * dt;
+
+    // Turbulence
+    const noiseT = time * 0.5;
+    vx += (noise3(px*0.3, py*0.3, noiseT) - 0.5) * turbScale * dt * 2;
+    vy += (noise3(px*0.3+10, py*0.3, noiseT) - 0.5) * turbScale * dt * 2;
+    vz += (noise3(px*0.3, py*0.3+10, noiseT) - 0.5) * turbScale * dt * 2;
+
+    // Damping
+    vx *= 0.995;
+    vy *= 0.995;
+    vz *= 0.995;
+
+    // Hand forces
+    for (let h = 0; h < 2; h++) {
+      const hs = handState[h];
+      if (!hs.active) continue;
+      const dx = hs.pos.x - px, dy = hs.pos.y - py, dz = hs.pos.z - pz;
+      const dist2 = dx*dx + dy*dy + dz*dz + 0.01;
+      const dist = Math.sqrt(dist2);
+      const proxRadius = 4.0;
+
+      if (dist < proxRadius) {
+        const force = (1 - dist/proxRadius) * 2.0;
+        if (hs.gesture === 'fist') {
+          // Attract
+          const f = force * 8.0 * (sensitivity/5);
+          vx += (dx/dist) * f * dt;
+          vy += (dy/dist) * f * dt;
+          vz += (dz/dist) * f * dt;
+        } else if (hs.gesture === 'palm') {
+          // Repel (handled in burst, but also continuous)
+          const f = force * 3.0 * (sensitivity/5);
+          vx -= (dx/dist) * f * dt;
+          vy -= (dy/dist) * f * dt;
+          vz -= (dz/dist) * f * dt;
+        } else {
+          // Proximity drift
+          const f = force * 0.5;
+          vx += (dx/dist) * f * dt * 0.3;
+          vy += (dy/dist) * f * dt * 0.3;
+          vz += (dz/dist) * f * dt * 0.3;
+        }
+      }
+    }
+
+    // Shockwaves
+    for (const sw of shockwaves) {
+      const dx = px - sw.x, dy = py - sw.y, dz = pz - sw.z;
+      const dist = Math.sqrt(dx*dx + dy*dy + dz*dz) + 0.01;
+      const ring = Math.abs(dist - sw.radius);
+      if (ring < 1.5) {
+        const f = (1 - ring/1.5) * sw.strength / dist;
+        vx += (dx/dist) * f * dt * 60;
+        vy += (dy/dist) * f * dt * 60;
+        vz += (dz/dist) * f * dt * 60;
+      }
+    }
+
+    // Floor collision
+    if (py + vy*dt < FLOOR_Y) {
+      py = FLOOR_Y;
+      vy = Math.abs(vy) * 0.3;
+      vx *= 0.8;
+      vz *= 0.8;
+    }
+
+    // Clamp velocity
+    const speed = Math.sqrt(vx*vx + vy*vy + vz*vz);
+    if (speed > 20) { const s = 20/speed; vx*=s; vy*=s; vz*=s; }
+
+    positions[i*3]   = px + vx * dt;
+    positions[i*3+1] = py + vy * dt;
+    positions[i*3+2] = pz + vz * dt;
+    velocities[i*3]   = vx;
+    velocities[i*3+1] = vy;
+    velocities[i*3+2] = vz;
+  }
+
+  // Update shockwaves
+  for (let s = shockwaves.length - 1; s >= 0; s--) {
+    shockwaves[s].radius += dt * 12;
+    shockwaves[s].strength -= dt * 4;
+    if (shockwaves[s].strength <= 0 || shockwaves[s].radius > 20) {
+      shockwaves.splice(s, 1);
+    }
+  }
+
+  posAttr.needsUpdate = true;
+  colAttr.needsUpdate = true;
+  sizeAttr.needsUpdate = true;
+  lifeAttr.needsUpdate = true;
+}
+
+// ─────────────────────────────────────────────
+// GESTURE PROCESSING
+// ─────────────────────────────────────────────
+const burstCooldown = [0, 0];
+const swipeCooldown = [0, 0];
+const prevGesture = ['none', 'none'];
+
+function processGestures(dt) {
+  // Two-hand transform
+  if (handState[0].active && handState[1].active) {
+    const dx = handState[1].pos.x - handState[0].pos.x;
+    const dy = handState[1].pos.y - handState[0].pos.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const angle = Math.atan2(dy, dx);
+
+    if (prevHandDist !== null) {
+      const scaleDelta = dist / prevHandDist;
+      systemScale = Math.max(0.3, Math.min(3.0, systemScale * scaleDelta));
+      const angleDelta = angle - prevHandAngle;
+      systemRotY += angleDelta * 0.5;
+      particles.scale.setScalar(systemScale);
+      particles.rotation.y = systemRotY;
+    }
+    prevHandDist = dist;
+    prevHandAngle = angle;
+  } else {
+    prevHandDist = null;
+    prevHandAngle = null;
+  }
+
+  for (let h = 0; h < 2; h++) {
+    const hs = handState[h];
+    if (!hs.active) { prevGesture[h] = 'none'; continue; }
+
+    burstCooldown[h] = Math.max(0, burstCooldown[h] - dt);
+    swipeCooldown[h] = Math.max(0, swipeCooldown[h] - dt);
+
+    const g = hs.gesture;
+
+    // Swipe detection
+    const velMag = hs.vel.length();
+    if (velMag > 8 * (5/sensitivity) && swipeCooldown[h] <= 0) {
+      triggerShockwave(hs.pos.x, hs.pos.y, hs.pos.z);
+      swipeCooldown[h] = 0.5;
+      flashGesture('SHOCKWAVE');
+    }
+
+    // Palm burst (on gesture start)
+    if (g === 'palm' && prevGesture[h] !== 'palm' && burstCooldown[h] <= 0) {
+      spawnBurst(hs.pos.x, hs.pos.y, hs.pos.z, 300, 6);
+      burstCooldown[h] = 0.3;
+      flashGesture('BURST');
+    }
+
+    // Pinch stream
+    if (g === 'pinch') {
+      spawnStream(hs.pos.x, hs.pos.y, hs.pos.z, Math.floor(4 * dt * 60));
+    }
+
+    // Point paint
+    if (g === 'point') {
+      const moved = hs.pos.distanceTo(hs.prevPos);
+      if (moved > 0.05) {
+        spawnStream(hs.pos.x, hs.pos.y, hs.pos.z, Math.floor(3 * dt * 60));
+      }
+    }
+
+    prevGesture[h] = g;
+  }
+}
+
+// ─────────────────────────────────────────────
+// GESTURE FLASH
+// ─────────────────────────────────────────────
+const gestureEl = document.getElementById('gesture-indicator');
+let gestureFlashTimeout = null;
+
+function flashGesture(name) {
+  gestureEl.textContent = name;
+  gestureEl.classList.add('show');
+  if (gestureFlashTimeout) clearTimeout(gestureFlashTimeout);
+  gestureFlashTimeout = setTimeout(() => gestureEl.classList.remove('show'), 800);
+}
+
+// ─────────────────────────────────────────────
+// MEDIAPIPE HANDS
+// ─────────────────────────────────────────────
+const videoEl = document.createElement('video');
+videoEl.autoplay = true;
+videoEl.muted = true;
+videoEl.playsInline = true;
+
+const pipVideo = document.getElementById('pip-video');
+let handsReady = false;
+let cameraStarted = false;
+
+const EMA = 0.35; // smoothing factor
+
+function smoothLandmarks(prev, curr) {
+  if (!prev) return curr.map(l => ({ x: l.x, y: l.y, z: l.z }));
+  return curr.map((l, i) => ({
+    x: prev[i].x + EMA * (l.x - prev[i].x),
+    y: prev[i].y + EMA * (l.y - prev[i].y),
+    z: prev[i].z + EMA * (l.z - prev[i].z)
+  }));
+}
+
+function onHandResults(results) {
+  // Reset hand states
+  handState[0].active = false;
+  handState[1].active = false;
+
+  if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) return;
+
+  for (let h = 0; h < Math.min(results.multiHandLandmarks.length, 2); h++) {
+    const rawLM = results.multiHandLandmarks[h];
+    handState[h].smoothLM = smoothLandmarks(handState[h].smoothLM, rawLM);
+    const lm = handState[h].smoothLM;
+
+    // Use wrist (0) + middle MCP (9) for palm center
+    const palmLM = lm[9];
+    const scenePos = landmarkToScene(palmLM);
+
+    handState[h].prevPos.copy(handState[h].pos);
+    handState[h].pos.copy(scenePos);
+    handState[h].vel.subVectors(scenePos, handState[h].prevPos).multiplyScalar(60);
+    handState[h].gesture = detectGesture(lm);
+    handState[h].active = true;
+  }
+}
+
+async function startCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 640, height: 480, facingMode: 'user' }
+    });
+    videoEl.srcObject = stream;
+    pipVideo.srcObject = stream;
+    await videoEl.play();
+
+    const hands = new Hands({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    });
+
+    hands.setOptions({
+      maxNumHands: 2,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
+
+    hands.onResults(onHandResults);
+
+    const mpCamera = new Camera(videoEl, {
+      onFrame: async () => {
+        await hands.send({ image: videoEl });
+      },
+      width: 640,
+      height: 480
+    });
+
+    setLoadingStatus('Loading hand tracking model…');
+    await mpCamera.start();
+    handsReady = true;
+    cameraStarted = true;
+    hideLoading();
+    showTutorial();
+  } catch (err) {
+    console.warn('Camera unavailable, using mouse fallback:', err);
+    enableMouseFallback();
+    hideLoading();
+    showTutorial();
+  }
+}
+
+function enableMouseFallback() {
+  mouseMode = true;
+  document.getElementById('nocam-notice').classList.add('visible');
+
+  window.addEventListener('mousemove', (e) => {
+    mousePos.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mousePos.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    const x = mousePos.x * SCENE_SCALE * 0.5;
+    const y = mousePos.y * SCENE_SCALE * 0.35;
+    handState[0].prevPos.copy(handState[0].pos);
+    handState[0].pos.set(x, y, 0);
+    handState[0].vel.subVectors(handState[0].pos, handState[0].prevPos).multiplyScalar(60);
+    handState[0].active = true;
+    if (mouseDown) {
+      handState[0].gesture = mouseButton === 0 ? 'pinch' : 'fist';
+    } else {
+      handState[0].gesture = 'none';
+    }
+  });
+
+  window.addEventListener('mousedown', (e) => {
+    mouseDown = true;
+    mouseButton = e.button;
+    if (e.button === 0) {
+      spawnBurst(handState[0].pos.x, handState[0].pos.y, handState[0].pos.z, 200, 5);
+      flashGesture('BURST');
+    }
+  });
+
+  window.addEventListener('mouseup', () => { mouseDown = false; });
+
+  window.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    const t = e.touches[0];
+    const x = ((t.clientX / window.innerWidth) * 2 - 1) * SCENE_SCALE * 0.5;
+    const y = (-(t.clientY / window.innerHeight) * 2 + 1) * SCENE_SCALE * 0.35;
+    handState[0].prevPos.copy(handState[0].pos);
+    handState[0].pos.set(x, y, 0);
+    handState[0].active = true;
+    handState[0].gesture = 'pinch';
+  }, { passive: false });
+
+  window.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    const x = ((t.clientX / window.innerWidth) * 2 - 1) * SCENE_SCALE * 0.5;
+    const y = (-(t.clientY / window.innerHeight) * 2 + 1) * SCENE_SCALE * 0.35;
+    spawnBurst(x, y, 0, 200, 5);
+    flashGesture('BURST');
+  });
+}
+
+// ─────────────────────────────────────────────
+// LOADING / TUTORIAL UI
+// ─────────────────────────────────────────────
+const loadingScreen = document.getElementById('loading-screen');
+const tutorialEl = document.getElementById('tutorial');
+
+function setLoadingStatus(msg) {
+  document.getElementById('loading-status').textContent = msg;
+}
+
+function hideLoading() {
+  loadingScreen.classList.add('hidden');
+  setTimeout(() => { loadingScreen.style.display = 'none'; }, 900);
+}
+
+function showTutorial() {
+  if (localStorage.getItem('gp_tutorial_dismissed')) return;
+  tutorialEl.classList.remove('hidden');
+}
+
+document.getElementById('tutorial-close').addEventListener('click', () => {
+  tutorialEl.classList.add('hidden');
+  localStorage.setItem('gp_tutorial_dismissed', '1');
+});
+
+document.getElementById('cam-btn').addEventListener('click', () => {
+  setLoadingStatus('Requesting camera access…');
+  startCamera();
+});
+
+// ─────────────────────────────────────────────
+// THEME UI
+// ─────────────────────────────────────────────
+const themeGrid = document.getElementById('theme-grid');
+THEME_KEYS.forEach((key, idx) => {
+  const btn = document.createElement('button');
+  btn.className = 'theme-btn' + (idx === 0 ? ' active' : '');
+  btn.textContent = THEMES[key].name;
+  btn.dataset.key = key;
+  btn.addEventListener('click', () => switchTheme(idx));
+  themeGrid.appendChild(btn);
+});
+
+function switchTheme(idx) {
+  currentThemeIdx = idx;
+  targetTheme = THEMES[THEME_KEYS[idx]];
+  themeBlend = 0;
+  document.querySelectorAll('.theme-btn').forEach((b, i) => {
+    b.classList.toggle('active', i === idx);
+  });
+  // Update bloom color accent
+  bloomPass.strength = 1.2;
+}
+
+function cycleTheme() {
+  switchTheme((currentThemeIdx + 1) % THEME_KEYS.length);
+}
+
+// ─────────────────────────────────────────────
+// SLIDERS & CONTROLS
+// ─────────────────────────────────────────────
+document.getElementById('sens-slider').addEventListener('input', (e) => {
+  sensitivity = parseInt(e.target.value);
+  document.getElementById('sens-val').textContent = sensitivity;
+});
+
+document.getElementById('int-slider').addEventListener('input', (e) => {
+  intensity = parseInt(e.target.value);
+  document.getElementById('int-val').textContent = intensity;
+});
+
+document.getElementById('btn-webcam').addEventListener('click', () => {
+  webcamVisible = !webcamVisible;
+  const pip = document.getElementById('webcam-pip');
+  pip.classList.toggle('visible', webcamVisible);
+  document.getElementById('btn-webcam').classList.toggle('active', webcamVisible);
+});
+
+document.getElementById('btn-reset').addEventListener('click', resetParticles);
+document.getElementById('btn-tutorial').addEventListener('click', () => {
+  tutorialEl.classList.remove('hidden');
+});
+
+// ─────────────────────────────────────────────
+// KEYBOARD SHORTCUTS
+// ─────────────────────────────────────────────
+window.addEventListener('keydown', (e) => {
+  switch (e.code) {
+    case 'Space':
+      e.preventDefault();
+      resetParticles();
+      break;
+    case 'KeyT':
+      cycleTheme();
+      break;
+    case 'KeyG':
+      gravityEnabled = !gravityEnabled;
+      document.getElementById('hud-gravity').textContent = gravityEnabled ? 'ON' : 'OFF';
+      break;
+    case 'KeyM':
+      if (!cameraStarted) enableMouseFallback();
+      break;
+  }
+});
+
+function resetParticles() {
+  for (let i = 0; i < MAX_PARTICLES; i++) {
+    if (alive[i]) {
+      freeParticle(i);
+    }
+  }
+  activeCount = 0;
+  systemScale = 1.0;
+  systemRotY = 0;
+  particles.scale.setScalar(1);
+  particles.rotation.y = 0;
+  shockwaves.length = 0;
+}
+
+// ─────────────────────────────────────────────
+// CAMERA AUTO-ORBIT
+// ─────────────────────────────────────────────
+let cameraAngle = 0;
+const CAMERA_RADIUS = 18;
+const CAMERA_HEIGHT = 2;
+
+function updateCamera(dt) {
+  cameraAngle += dt * 0.08;
+  camera.position.x = Math.sin(cameraAngle) * CAMERA_RADIUS;
+  camera.position.z = Math.cos(cameraAngle) * CAMERA_RADIUS;
+  camera.position.y = CAMERA_HEIGHT + Math.sin(cameraAngle * 0.5) * 1.5;
+  camera.lookAt(0, 0, 0);
+}
+
+// ─────────────────────────────────────────────
+// HUD UPDATE
+// ─────────────────────────────────────────────
+let fpsFrames = 0, fpsTime = 0, fps = 0;
+
+function updateHUD(dt) {
+  fpsFrames++;
+  fpsTime += dt;
+  if (fpsTime >= 0.5) {
+    fps = Math.round(fpsFrames / fpsTime);
+    fpsFrames = 0;
+    fpsTime = 0;
+    document.getElementById('hud-fps').textContent = fps;
+    document.getElementById('hud-count').textContent = activeCount.toLocaleString();
+  }
+
+  // Gesture display
+  let gestureLabel = '—';
+  for (let h = 0; h < 2; h++) {
+    if (handState[h].active && handState[h].gesture !== 'none') {
+      const gMap = { palm:'OPEN PALM', fist:'FIST', pinch:'PINCH', point:'POINT' };
+      gestureLabel = gMap[handState[h].gesture] || handState[h].gesture.toUpperCase();
+      break;
+    }
+  }
+  document.getElementById('hud-gesture').textContent = gestureLabel;
+}
+
+// ─────────────────────────────────────────────
+// ADAPTIVE QUALITY
+// ─────────────────────────────────────────────
+let qualityCheckTimer = 0;
+let qualityLevel = 1.0; // 1.0 = full, 0.5 = reduced
+
+function adaptQuality(dt) {
+  qualityCheckTimer += dt;
+  if (qualityCheckTimer < 2.0) return;
+  qualityCheckTimer = 0;
+
+  if (fps < 45 && qualityLevel > 0.5) {
+    qualityLevel = 0.5;
+    bloomPass.strength = 0.8;
+    bloomPass.radius = 0.3;
+    console.log('Quality reduced for performance');
+  } else if (fps >= 55 && qualityLevel < 1.0) {
+    qualityLevel = 1.0;
+    bloomPass.strength = 1.2;
+    bloomPass.radius = 0.5;
+  }
+}
+
+// ─────────────────────────────────────────────
+// THEME BLEND UPDATE
+// ─────────────────────────────────────────────
+function updateThemeBlend(dt) {
+  if (themeBlend < 1.0) {
+    themeBlend = Math.min(1.0, themeBlend + dt * 2.0);
+    // Interpolate colors of alive particles
+    if (themeBlend < 1.0) {
+      for (let i = 0; i < MAX_PARTICLES; i++) {
+        if (!alive[i]) continue;
+        const t = Math.random();
+        const srcCol = getThemeColor(currentTheme, t);
+        const dstCol = getThemeColor(targetTheme, t);
+        colors[i*3]   += (dstCol[0] - colors[i*3])   * dt * 2;
+        colors[i*3+1] += (dstCol[1] - colors[i*3+1]) * dt * 2;
+        colors[i*3+2] += (dstCol[2] - colors[i*3+2]) * dt * 2;
+      }
+    }
+    if (themeBlend >= 1.0) {
+      currentTheme = targetTheme;
+    }
+  }
+}
+
+// ─────────────────────────────────────────────
+// MAIN ANIMATION LOOP
+// ─────────────────────────────────────────────
+let lastTime = performance.now();
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const now = performance.now();
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+  time += dt;
+
+  // Update star uniforms
+  stars.material.uniforms.time.value = time;
+  particleMat.uniforms.time.value = time;
+
+  // Theme blend
+  updateThemeBlend(dt);
+
+  // Spawn ambient particles
+  spawnAmbient(dt);
+
+  // Process gestures
+  processGestures(dt);
+
+  // Update particles
+  updateParticles(dt);
+
+  // Camera orbit
+  updateCamera(dt);
+
+  // HUD
+  updateHUD(dt);
+
+  // Adaptive quality
+  adaptQuality(dt);
+
+  // Render
+  composer.render();
+
+  // Store prev frame for motion blur
+  renderer.setRenderTarget(prevRT);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+}
+
+// ─────────────────────────────────────────────
+// RESIZE
+// ─────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  bloomPass.setSize(w, h);
+  prevRT.setSize(w, h);
+});
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+setLoadingStatus('Ready — click ENABLE CAMERA to start');
+animate();
+
+// Auto-start camera after brief delay
+setTimeout(() => {
+  setLoadingStatus('Requesting camera access…');
+  startCamera();
+}, 800);
+</script>
+</body>
+</html>

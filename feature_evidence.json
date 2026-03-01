@@ -1,0 +1,77 @@
+{
+  "kind": "feature_evidence_report",
+  "features": [
+    {
+      "featureId": "feature-create-a-prank-phonepe-style-upi-payment-interface-as-a-standalone-page-at-frontend-public-phonepay-html-all-css-and-js-inline-no-build-step-the-page-must-closely-mimic-the-real-phonepe-app-s-visual-design-purple-indigo-color-scheme-phonepe-style-logo-text-bottom-navigation-bar-and-card-based-layout",
+      "featureTitle": "Create a prank PhonePe-style UPI payment interface as a standalone page at frontend/public/phonepay.html (all CSS and JS inline, no build step). The page must closely mimic the real PhonePe app's visual design: purple/indigo color scheme, PhonePe-style logo text, bottom navigation bar, and card-based layout.",
+      "files": [
+        "frontend/public/phonepay.html"
+      ],
+      "components": [
+        "core-infrastructure@1.0.2",
+        "shadcn-ui@1.0.0",
+        "build-template-react@1.0.0",
+        "initial-app@1.0.0",
+        "github-export-icp-cli@1.0.0"
+      ],
+      "testIds": [
+        "REQ-13"
+      ],
+      "confidence": "high"
+    },
+    {
+      "featureId": "feature-implement-a-fake-payment-flow-user-enters-a-recipient-name-or-phone-number-and-an-amount-then-taps-pay-after-a-short-animated-loading-screen-mimicking-upi-processing-show-a-fake-payment-success-screen-with-a-green-checkmark-transaction-id-randomly-generated-alphanumeric-string-timestamp-amount-paid-and-recipient-name-include-a-share-button-and-a-done-button-that-returns-to-the-home-screen",
+      "featureTitle": "Implement a fake payment flow: user enters a recipient name or phone number and an amount, then taps Pay. After a short animated loading screen mimicking UPI processing, show a fake payment success screen with a green checkmark, transaction ID (randomly generated alphanumeric string), timestamp, amount paid, and recipient name. Include a Share button and a Done button that returns to the home screen.",
+      "files": [
+        "frontend/public/phonepay.html"
+      ],
+      "components": [
+        "core-infrastructure@1.0.2",
+        "shadcn-ui@1.0.0",
+        "build-template-react@1.0.0",
+        "initial-app@1.0.0",
+        "github-export-icp-cli@1.0.0"
+      ],
+      "testIds": [
+        "REQ-14"
+      ],
+      "confidence": "high"
+    },
+    {
+      "featureId": "feature-add-a-toggle-on-the-home-screen-labeled-prank-mode-that-lets-the-user-pre-configure-whether-the-next-payment-shows-a-success-or-failure-result-failure-screen-should-mimic-phonepe-s-failed-transaction-ui-red-x-icon-payment-failed-message-reason-text-such-as-insufficient-funds-or-bank-server-down-and-a-retry-button",
+      "featureTitle": "Add a toggle on the home screen labeled Prank Mode that lets the user pre-configure whether the next payment shows a Success or Failure result. Failure screen should mimic PhonePe's failed transaction UI: red X icon, Payment Failed message, reason text such as Insufficient Funds or Bank server down, and a Retry button.",
+      "files": [
+        "frontend/public/phonepay.html"
+      ],
+      "components": [
+        "core-infrastructure@1.0.2",
+        "shadcn-ui@1.0.0",
+        "build-template-react@1.0.0",
+        "initial-app@1.0.0",
+        "github-export-icp-cli@1.0.0"
+      ],
+      "testIds": [
+        "REQ-15"
+      ],
+      "confidence": "high"
+    },
+    {
+      "featureId": "feature-update-frontend-src-app-tsx-to-add-a-navigation-option-so-users-can-access-the-prank-phonepay-app-from-the-main-entry-point-the-existing-particle-gestures-experience-should-remain-accessible",
+      "featureTitle": "Update frontend/src/App.tsx to add a navigation option so users can access the prank PhonePay app from the main entry point. The existing particle-gestures experience should remain accessible.",
+      "files": [
+        "frontend/src/App.tsx"
+      ],
+      "components": [
+        "core-infrastructure@1.0.2",
+        "shadcn-ui@1.0.0",
+        "build-template-react@1.0.0",
+        "initial-app@1.0.0",
+        "github-export-icp-cli@1.0.0"
+      ],
+      "testIds": [
+        "REQ-16"
+      ],
+      "confidence": "high"
+    }
+  ]
+}

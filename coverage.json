@@ -1,0 +1,75 @@
+{
+  "kind": "coverage_report",
+  "version": "1.0",
+  "generatedAt": "2026-02-28T19:42:30.890Z",
+  "sources": {
+    "buildRequest": true,
+    "implementationPlan": true
+  },
+  "requirements": {
+    "total": 4,
+    "implemented": 4,
+    "items": [
+      {
+        "id": "REQ-13",
+        "summary": "Create a prank PhonePe-style UPI payment interface as a standalone page at frontend/public/phonepay.html (all CSS and JS inline, no build step). The page must closely mimic the real PhonePe app's visual design: purple/indigo color scheme, PhonePe-style logo text, bottom navigation bar, and card-based layout.",
+        "status": "implemented",
+        "plannedFiles": [
+          "frontend/public/phonepay.html",
+          "frontend/public/assets/generated/phonepay-logo.dim_128x128.png"
+        ],
+        "matchedFiles": [
+          "frontend/public/phonepay.html",
+          "frontend/public/assets/generated/phonepay-logo.dim_128x128.png"
+        ]
+      },
+      {
+        "id": "REQ-14",
+        "summary": "Implement a fake payment flow: user enters a recipient name or phone number and an amount, then taps Pay. After a short animated loading screen mimicking UPI processing, show a fake payment success screen with a green checkmark, transaction ID (randomly generated alphanumeric string), timestamp, amount paid, and recipient name. Include a Share button and a Done button that returns to the home screen.",
+        "status": "implemented",
+        "plannedFiles": [
+          "frontend/public/phonepay.html"
+        ],
+        "matchedFiles": [
+          "frontend/public/phonepay.html"
+        ]
+      },
+      {
+        "id": "REQ-15",
+        "summary": "Add a toggle on the home screen labeled Prank Mode that lets the user pre-configure whether the next payment shows a Success or Failure result. Failure screen should mimic PhonePe's failed transaction UI: red X icon, Payment Failed message, reason text such as Insufficient Funds or Bank server down, and a Retry button.",
+        "status": "implemented",
+        "plannedFiles": [
+          "frontend/public/phonepay.html"
+        ],
+        "matchedFiles": [
+          "frontend/public/phonepay.html"
+        ]
+      },
+      {
+        "id": "REQ-16",
+        "summary": "Update frontend/src/App.tsx to add a navigation option so users can access the prank PhonePay app from the main entry point. The existing particle-gestures experience should remain accessible.",
+        "status": "implemented",
+        "plannedFiles": [
+          "frontend/src/App.tsx"
+        ],
+        "matchedFiles": [
+          "frontend/src/App.tsx"
+        ]
+      }
+    ]
+  },
+  "changedFiles": [
+    "build-request.json",
+    "build-template/README.md",
+    "feature_evidence.json",
+    "frontend-file-summaries.txt",
+    "frontend-implementation-plan.json",
+    "frontend/public/assets/generated/phonepay-logo.dim_128x128.png",
+    "frontend/public/phonepay.html",
+    "frontend/src/App.tsx",
+    "project_state.json",
+    "scratch/component-selection.json",
+    "spec.md",
+    "spec_vs_diff_report.json"
+  ]
+}

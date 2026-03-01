@@ -1,0 +1,5 @@
+{
+  "frontend/src/App.tsx": "Landing page that presents two navigation choices — the Prank PhonePe app (/phonepay.html) and the Gesture Particles experience (/particle-gestures.html) — with styled cards and a footer attribution link.",
+  "frontend/src/index.css": "Global stylesheet with Tailwind directives and OKLCH CSS custom property design tokens for both light and dark modes, required by main.tsx.",
+  "frontend/public/phonepay.html": "Standalone prank PhonePe UPI payment app with home screen, send money form, processing animation, success/failure result screens, prank mode toggle (sessionStorage-persisted), share receipt functionality, and PhonePe-style purple UI — all inline with no build step required."
+}

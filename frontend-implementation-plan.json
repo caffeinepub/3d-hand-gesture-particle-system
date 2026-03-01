@@ -1,0 +1,81 @@
+{
+  "kind": "implementation_plan",
+  "version": "1.0",
+  "title": "Prank PhonePe UPI Payment App",
+  "requirements": [
+    {
+      "id": "REQ-13",
+      "summary": "Create standalone PhonePe-style prank payment page with PhonePe branding and UI",
+      "acceptanceCriteria": [
+        "Page is accessible at /phonepay.html with no build step required",
+        "UI closely resembles the PhonePe app with purple/indigo color scheme",
+        "Shows a PhonePe-style header with logo and user greeting",
+        "Displays a home screen with balance, quick action buttons (Send Money, Request, Scan QR, etc.)",
+        "All assets and styles are inline — no external file dependencies except CDN fonts/icons"
+      ],
+      "file_operations": [
+        {
+          "path": "frontend/public/phonepay.html",
+          "operation": "create",
+          "description": "Create standalone prank PhonePe payment page with inline CSS and JavaScript. Include PhonePe-style purple/indigo color scheme, header with logo text, user greeting, home screen with fake balance display, and quick action buttons (Send Money, Request, Scan QR, etc.) in a bottom navigation bar. Use the generated logo image at frontend/public/assets/generated/phonepay-logo.dim_128x128.png. All styles and scripts must be inline with no external file dependencies except CDN fonts/icons."
+        },
+        {
+          "path": "frontend/public/assets/generated/phonepay-logo.dim_128x128.png",
+          "operation": "create",
+          "description": "Wire the generated PhonePe-style circular logo mark with stylized P letter on deep purple background into the prank payment page. This image will be referenced in phonepay.html header."
+        }
+      ]
+    },
+    {
+      "id": "REQ-14",
+      "summary": "Implement fake payment flow with send money form, animated loading, and success screen",
+      "acceptanceCriteria": [
+        "User can enter recipient name/phone and amount on a send-money screen",
+        "Tapping Pay shows a loading/processing animation for 2–3 seconds",
+        "Success screen shows green checkmark, random transaction ID, amount, recipient, and timestamp",
+        "Share button uses Web Share API or falls back to copying a prank message to clipboard",
+        "Done button returns user to home screen"
+      ],
+      "file_operations": [
+        {
+          "path": "frontend/public/phonepay.html",
+          "operation": "modify",
+          "description": "Add send money form screen with recipient name/phone input and amount input fields. Implement Pay button that triggers a 2-3 second loading animation mimicking UPI processing. Add success screen with green checkmark icon, randomly generated alphanumeric transaction ID, timestamp display, amount paid, and recipient name. Include Share button using Web Share API with clipboard fallback for prank message, and Done button that returns to home screen. All screens and transitions must be managed via inline JavaScript state machine."
+        }
+      ]
+    },
+    {
+      "id": "REQ-15",
+      "summary": "Add Prank Mode toggle to configure success or failure outcome with failure screen UI",
+      "acceptanceCriteria": [
+        "Home screen has a discreet toggle or settings icon to switch between Success and Failure outcomes",
+        "Failure screen shows red X, Payment Failed heading, and a reason message",
+        "Failure screen has a Retry button that re-triggers the fake payment flow",
+        "The toggle state persists during the session"
+      ],
+      "file_operations": [
+        {
+          "path": "frontend/public/phonepay.html",
+          "operation": "modify",
+          "description": "Add Prank Mode toggle control on home screen (as discreet settings icon or toggle switch) to pre-configure success or failure outcome. Store toggle state in sessionStorage. Implement failure screen with red X icon, Payment Failed heading, reason text (Insufficient Funds, Bank server down, etc.), and Retry button that re-triggers the payment flow. Ensure toggle state determines which result screen appears after loading animation."
+        }
+      ]
+    },
+    {
+      "id": "REQ-16",
+      "summary": "Wire prank PhonePay page into main app navigation while preserving particle-gestures experience",
+      "acceptanceCriteria": [
+        "App.tsx or the main HTML entry provides a visible link or button to open the PhonePay prank page",
+        "Clicking the link navigates to /phonepay.html",
+        "The original particle-gestures experience is still accessible"
+      ],
+      "file_operations": [
+        {
+          "path": "frontend/src/App.tsx",
+          "operation": "modify",
+          "description": "Add navigation UI that offers users a choice between the existing particle-gestures experience and the new prank PhonePay app. Replace immediate redirect with a landing view containing two prominent navigation options: one button/link to /particle-gestures.html and another to /phonepay.html. Keep the loading message brief and show the navigation choices immediately."
+        }
+      ]
+    }
+  ]
+}

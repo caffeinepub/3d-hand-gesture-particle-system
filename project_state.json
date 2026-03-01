@@ -1,0 +1,153 @@
+{
+  "schemaVersion": "1.0.0",
+  "projectStateVersion": 5,
+  "summary": "Prank PhonePe payment app that works online, mimicking the PhonePe UPI payment interface for prank/entertainment purposes.",
+  "architectural_notes": [
+    "New project: Prank PhonePe app — replaces the particle system project entirely"
+  ],
+  "known_issues": [],
+  "isFixRequest": false,
+  "imageRequirements": "## Required Images\n- PhonePe-style circular logo mark with stylized P letter on a deep purple background (phonepay-logo.dim_128x128.png)",
+  "existing_features": [
+    {
+      "id": "feature-create-a-prank-phonepe-style-upi-payment-interface-as-a-standalone-page-at-frontend-public-phonepay-html-all-css-and-js-inline-no-build-step-the-page-must-closely-mimic-the-real-phonepe-app-s-visual-design-purple-indigo-color-scheme-phonepe-style-logo-text-bottom-navigation-bar-and-card-based-layout",
+      "title": "Create a prank PhonePe-style UPI payment interface as a standalone page at frontend/public/phonepay.html (all CSS and JS inline, no build step). The page must closely mimic the real PhonePe app's visual design: purple/indigo color scheme, PhonePe-style logo text, bottom navigation bar, and card-based layout.",
+      "reqIds": [
+        "REQ-13"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-implement-a-fake-payment-flow-user-enters-a-recipient-name-or-phone-number-and-an-amount-then-taps-pay-after-a-short-animated-loading-screen-mimicking-upi-processing-show-a-fake-payment-success-screen-with-a-green-checkmark-transaction-id-randomly-generated-alphanumeric-string-timestamp-amount-paid-and-recipient-name-include-a-share-button-and-a-done-button-that-returns-to-the-home-screen",
+      "title": "Implement a fake payment flow: user enters a recipient name or phone number and an amount, then taps Pay. After a short animated loading screen mimicking UPI processing, show a fake payment success screen with a green checkmark, transaction ID (randomly generated alphanumeric string), timestamp, amount paid, and recipient name. Include a Share button and a Done button that returns to the home screen.",
+      "reqIds": [
+        "REQ-14"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-add-a-toggle-on-the-home-screen-labeled-prank-mode-that-lets-the-user-pre-configure-whether-the-next-payment-shows-a-success-or-failure-result-failure-screen-should-mimic-phonepe-s-failed-transaction-ui-red-x-icon-payment-failed-message-reason-text-such-as-insufficient-funds-or-bank-server-down-and-a-retry-button",
+      "title": "Add a toggle on the home screen labeled Prank Mode that lets the user pre-configure whether the next payment shows a Success or Failure result. Failure screen should mimic PhonePe's failed transaction UI: red X icon, Payment Failed message, reason text such as Insufficient Funds or Bank server down, and a Retry button.",
+      "reqIds": [
+        "REQ-15"
+      ],
+      "version": 1
+    },
+    {
+      "id": "feature-update-frontend-src-app-tsx-to-add-a-navigation-option-so-users-can-access-the-prank-phonepay-app-from-the-main-entry-point-the-existing-particle-gestures-experience-should-remain-accessible",
+      "title": "Update frontend/src/App.tsx to add a navigation option so users can access the prank PhonePay app from the main entry point. The existing particle-gestures experience should remain accessible.",
+      "reqIds": [
+        "REQ-16"
+      ],
+      "version": 1
+    }
+  ],
+  "new_feature_requests": [
+    {
+      "id": "AR-1",
+      "summary": "Create a single `frontend/public/index.html` file (or equivalent entry point) that loads Three.js and MediaPipe Hands from CDN, embeds all CSS and JavaScript inline, and works immediately when opened in a browser with no build step required.",
+      "reqIds": [
+        "REQ-1"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-2",
+      "summary": "Implement a WebGL-based particle system using THREE.Points with BufferGeometry and custom GLSL vertex/fragment shaders supporting 50,000+ simultaneous particles. Use GPU instancing or shader-driven updates for high performance. Particles must have position, velocity, color, size, lifetime, and turbulence attributes. Use additive blending for a glow effect on a dark background (#050510).",
+      "reqIds": [
+        "REQ-2"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-3",
+      "summary": "Integrate MediaPipe Hands to detect 21 hand landmarks in real time from the browser webcam. Smooth raw landmark data using an exponential moving average. Map 3D hand position to Three.js scene coordinates. Show a loading screen with a webcam permission prompt before initialization.",
+      "reqIds": [
+        "REQ-3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-4",
+      "summary": "Implement the following hand gesture controls using landmark positions and angles: (1) Open Palm — explode/burst particles outward from hand position; (2) Closed Fist — attract particles toward hand like a gravity well; (3) Pinch (thumb + index close together) — emit a continuous stream of particles from the pinch point; (4) Index finger point (only index extended) — paint/draw particles in 3D space as the hand moves; (5) Two hands detected simultaneously — scale/rotate the entire particle system based on inter-hand distance and angle; (6) Fast swipe/wave (high palm velocity) — emit a shockwave ripple through nearby particles.",
+      "reqIds": [
+        "REQ-4"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-5",
+      "summary": "Implement particle physics including gravity, wind force, inter-particle turbulence, and collision detection with an invisible floor plane. Support particle pooling to avoid garbage collection. Apply frustum culling so off-screen particles are skipped. Particles must have fade-out trails and respect their lifetime before being returned to the pool.",
+      "reqIds": [
+        "REQ-5"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-6",
+      "summary": "Implement post-processing visual effects: bloom/glow on bright particle clusters, motion blur on fast-moving particles, and depth-of-field blur for particles far from the hand position. Add a subtle ambient star field in the background for a deep-space nebula aesthetic. The camera should slowly auto-orbit the scene and use slight perspective.",
+      "reqIds": [
+        "REQ-6"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-7",
+      "summary": "Support five particle color/theme modes: Rainbow, Fire, Ocean, Galaxy, and Neon. Each mode changes particle colors, spawn behavior, and visual style cohesively. Implement smooth transitions between modes. Allow cycling themes with the `T` keyboard shortcut.",
+      "reqIds": [
+        "REQ-7"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-8",
+      "summary": "Build a minimal floating HUD overlay showing: live FPS counter, current active particle count, and the currently detected gesture name. Include a mode switcher UI for the five themes, a toggle button to show/hide a small picture-in-picture webcam feed overlay, and sliders for gesture sensitivity and particle intensity.",
+      "reqIds": [
+        "REQ-8"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-9",
+      "summary": "Implement keyboard shortcuts: `Space` resets the particle system to its default state, `T` cycles through the five color themes, and `G` toggles gravity on/off for particles.",
+      "reqIds": [
+        "REQ-9"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-10",
+      "summary": "Implement adaptive performance management: target 60 FPS using requestAnimationFrame with delta-time updates. If FPS drops below threshold, automatically reduce particle count or shader complexity (LOD based on camera distance). Provide a graceful fallback to mouse/touch controls if no webcam is available or permission is denied.",
+      "reqIds": [
+        "REQ-10"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-11",
+      "summary": "Show a tutorial overlay on first load displaying gesture icons and their descriptions (open palm = burst, fist = attract, pinch = emit, point = paint, two hands = transform, swipe = shockwave). The overlay should be dismissible and not reappear after dismissal.",
+      "reqIds": [
+        "REQ-11"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-12",
+      "summary": "Apply a visually stunning deep-space / cosmic design theme throughout: dark background (#050510), neon-to-pastel particle palettes, glowing UI elements with semi-transparent dark panels, and a futuristic monospace or thin sans-serif font. Maintain visual consistency between the HUD, overlays, and particle aesthetics.",
+      "reqIds": [
+        "REQ-12"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AR-13",
+      "summary": "Create a prank PhonePe-style UPI payment app that mimics the real PhonePe interface, showing fake payment success/failure screens, transaction IDs, and amounts. Should work online and be shareable.",
+      "reqIds": [],
+      "status": "pending"
+    }
+  ],
+  "gameProjectType": "none",
+  "projectName": "Gesture Particles",
+  "clarification_mode": "instant",
+  "clarification_rounds": 0
+}
