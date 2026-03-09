@@ -1,0 +1,370 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Self-hosted fonts ─────────────────────────────────────── */
+@font-face {
+  font-family: "Sora";
+  src: url("/assets/fonts/Sora.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/assets/fonts/BricolageGrotesque.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/assets/fonts/GeistMono.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* ── Design tokens ─────────────────────────────────────────── */
+@layer base {
+  :root {
+    /* Light, clean mobile-app background */
+    --background: 0.97 0.005 280;
+    --foreground: 0.15 0.02 280;
+
+    --card: 1 0 0;
+    --card-foreground: 0.15 0.02 280;
+
+    --popover: 1 0 0;
+    --popover-foreground: 0.15 0.02 280;
+
+    /* PhonePe purple primary */
+    --primary: 0.38 0.2 305;
+    --primary-foreground: 1 0 0;
+
+    --secondary: 0.94 0.01 280;
+    --secondary-foreground: 0.3 0.02 280;
+
+    --muted: 0.94 0.008 280;
+    --muted-foreground: 0.52 0.02 280;
+
+    /* Accent — vibrant purple tint */
+    --accent: 0.88 0.06 305;
+    --accent-foreground: 0.38 0.2 305;
+
+    --destructive: 0.53 0.22 22;
+    --destructive-foreground: 1 0 0;
+
+    --border: 0.88 0.01 280;
+    --input: 0.95 0.008 280;
+    --ring: 0.38 0.2 305;
+
+    /* PhonePe-specific semantic tokens */
+    --phonepay-purple: 0.38 0.2 305;
+    --phonepay-purple-dark: 0.28 0.22 305;
+    --phonepay-purple-light: 0.88 0.08 305;
+    --phonepay-success: 0.56 0.2 145;
+    --phonepay-error: 0.53 0.22 22;
+    --phonepay-text-muted: 0.52 0.015 280;
+
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 0.97 0.005 280;
+    --foreground: 0.15 0.02 280;
+    --card: 1 0 0;
+    --card-foreground: 0.15 0.02 280;
+    --popover: 1 0 0;
+    --popover-foreground: 0.15 0.02 280;
+    --primary: 0.38 0.2 305;
+    --primary-foreground: 1 0 0;
+    --secondary: 0.94 0.01 280;
+    --secondary-foreground: 0.3 0.02 280;
+    --muted: 0.94 0.008 280;
+    --muted-foreground: 0.52 0.02 280;
+    --accent: 0.88 0.06 305;
+    --accent-foreground: 0.38 0.2 305;
+    --destructive: 0.53 0.22 22;
+    --destructive-foreground: 1 0 0;
+    --border: 0.88 0.01 280;
+    --input: 0.95 0.008 280;
+    --ring: 0.38 0.2 305;
+  }
+}
+
+/* ── Base styles ───────────────────────────────────────────── */
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: "Sora", sans-serif;
+    background-color: oklch(0.97 0.005 280);
+    background-image: none;
+  }
+}
+
+/* ── PhonePe UI utilities ──────────────────────────────── */
+@layer utilities {
+  .font-display {
+    font-family: "Bricolage Grotesque", sans-serif;
+  }
+  .font-mono-tech {
+    font-family: "Geist Mono", monospace;
+  }
+  .font-body {
+    font-family: "Sora", sans-serif;
+  }
+
+  /* PhonePe purple gradient */
+  .bg-phonepay-gradient {
+    background: linear-gradient(
+      160deg,
+      oklch(0.28 0.22 305) 0%,
+      oklch(0.38 0.2 305) 60%,
+      oklch(0.45 0.18 300) 100%
+    );
+  }
+
+  /* Success green glow */
+  .glow-success {
+    box-shadow: 0 0 0 8px oklch(0.56 0.2 145 / 0.15), 0 0 32px
+      oklch(0.56 0.2 145 / 0.3);
+  }
+
+  /* Error red glow */
+  .glow-error {
+    box-shadow: 0 0 0 8px oklch(0.53 0.22 22 / 0.15), 0 0 32px
+      oklch(0.53 0.22 22 / 0.3);
+  }
+
+  /* Card subtle shadow */
+  .card-shadow {
+    box-shadow: 0 2px 8px oklch(0.15 0.02 280 / 0.08), 0 1px 2px
+      oklch(0.15 0.02 280 / 0.05);
+  }
+}
+
+/* ── Animations ────────────────────────────────────────────── */
+@keyframes flux-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* PhonePe success checkmark animations */
+@keyframes scale-bounce-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  80% {
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes check-draw {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes x-draw {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  10% {
+    transform: translateX(-8px) rotate(-3deg);
+  }
+  20% {
+    transform: translateX(8px) rotate(3deg);
+  }
+  30% {
+    transform: translateX(-6px) rotate(-2deg);
+  }
+  40% {
+    transform: translateX(6px) rotate(2deg);
+  }
+  50% {
+    transform: translateX(-4px) rotate(-1deg);
+  }
+  60% {
+    transform: translateX(4px) rotate(1deg);
+  }
+  70% {
+    transform: translateX(-2px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+  90% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ripple-out {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+@keyframes slide-up-fade {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-flux-pulse {
+  animation: flux-pulse 2.4s ease-in-out infinite;
+}
+
+.animate-panel-in {
+  animation: panel-in 0.22s ease-out forwards;
+}
+
+.animate-scale-bounce-in {
+  animation: scale-bounce-in 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.animate-shake {
+  animation: shake 0.7s ease-in-out forwards;
+}
+
+.animate-ripple {
+  animation: ripple-out 1.2s ease-out infinite;
+}
+
+.animate-slide-up-fade {
+  animation: slide-up-fade 0.4s ease-out forwards;
+}
+
+.check-path {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: check-draw 0.5s ease-out 0.35s forwards;
+}
+
+.x-path {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: x-draw 0.4s ease-out 0.35s forwards;
+}
+
+/* ── New prank payment app animations ───────────────────────── */
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.88) translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes check-circle-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  80% {
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes confetti-ring-1 {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(0.85);
+  }
+}
