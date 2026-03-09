@@ -1,31 +1,26 @@
-# Prank Payment App
+# Prank PhonePe App
 
 ## Current State
-No existing prank payment app in this project context.
+A prank PhonePe payment app exists (PrankPhonePe.tsx) with a single payment flow: fill in recipient name/amount, animate processing, show success screen.
 
 ## Requested Changes (Diff)
 
 ### Add
-- A prank payment app that mimics a successful UPI/PhonePe-style payment screen
-- Input form: recipient name, amount, UPI ID, and optional note
-- "Make Payment" button that triggers an animated payment flow
-- Payment processing animation (loading spinner with steps: "Initiating...", "Verifying...", "Processing...")
-- Success screen with green checkmark, transaction ID, timestamp, and amount
-- Confetti or celebratory animation on success
-- "New Transaction" button to reset and prank again
-- Share/screenshot prompt after success
+- **QR Code Transfer mode**: Show a fake PhonePe-style QR scanner screen. After a short "scanning" animation, show the scanned merchant/contact name and proceed to success.
+- **Mobile Number / UPI ID Transfer mode**: Input screen where user enters a 10-digit mobile number or UPI ID, shows "Verifying" animation, then proceeds to payment amount entry and success screen.
+- **Mode selector on home**: Two tabs/cards at top — "QR Code" and "Send to Number" — to pick the transfer method.
+- Convincing PhonePe UI: purple branding, PhonePe logo text, UPI reference number, bank name, timestamp on success screen.
 
 ### Modify
-- Nothing (new project)
+- Replace existing single-flow app with the two-mode flow above.
+- Success screen should show correct context (QR merchant name vs entered number/name).
 
 ### Remove
-- Nothing
+- Old single-mode generic payment form (replaced by the two new modes).
 
 ## Implementation Plan
-1. Build React frontend with two views: payment form and success screen
-2. Payment form: fields for recipient name, amount, UPI ID, note
-3. Animated payment processing overlay with step-by-step status updates
-4. Success screen: checkmark animation, transaction details, fake transaction ID
-5. Add "New Transaction" button to reset the app
-6. Style to closely mimic PhonePe / BHIM UPI look and feel (purple/green scheme)
-7. Add deterministic data-ocid markers on all interactive elements
+1. Redesign App entry: mode picker with "QR Code" and "Send to Number" cards.
+2. QR mode: animated camera viewfinder with scan line, fake QR decode after 2s, show merchant name confirmation, amount entry, pay button, processing animation, success screen.
+3. Number mode: mobile/UPI input, verify animation, amount + note entry, pay button, processing animation, success screen.
+4. Shared success screen component: PhonePe purple, tick animation, amount, recipient, UPI ref, timestamp, bank name, "Done" button to reset.
+5. Add deterministic data-ocid markers on all interactive elements.

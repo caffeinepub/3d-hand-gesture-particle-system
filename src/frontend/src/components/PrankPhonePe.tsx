@@ -1,35 +1,59 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  ArrowLeft,
+  Battery,
+  CheckCircle2,
+  Phone,
+  QrCode,
+  Shield,
+  Signal,
+  Store,
+  Wifi,
+} from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useId, useRef, useState } from "react";
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
+// ── Types ─────────────────────────────────────────────────
+type Screen =
+  | "home"
+  | "qr_scan"
+  | "qr_confirm"
+  | "qr_amount"
+  | "number_input"
+  | "number_verifying"
+  | "number_confirm"
+  | "number_amount"
+  | "processing"
+  | "success";
 
-function generateTxnId(): string {
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-  let id = "TXN";
-  for (let i = 0; i < 12; i++) {
-    id += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return id;
-}
+type Mode = "qr" | "number";
+
+const CORNER_POSITIONS = [
+  "top-0 left-0",
+  "top-0 right-0 rotate-90",
+  "bottom-0 right-0 rotate-180",
+  "bottom-0 left-0 -rotate-90",
+] as const;
+
+const RIPPLE_DELAYS = [0, 0.3, 0.6] as const;
 
 function generateUpiRef(): string {
-  let ref = "";
-  for (let i = 0; i < 12; i++) {
-    ref += Math.floor(Math.random() * 10);
-  }
-  return ref;
+  return Array.from({ length: 12 }, () => Math.floor(Math.random() * 10)).join(
+    "",
+  );
 }
 
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
+function getInitials(name: string): string {
+  const parts = name.trim().split(" ");
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return name.slice(0, 2).toUpperCase();
 }
 
-function formatDateTime(d: Date): string {
-  return d.toLocaleString("en-IN", {
-    day: "numeric",
+function formatTimestamp(): string {
+  const now = new Date();
+  return now.toLocaleString("en-IN", {
+    day: "2-digit",
     month: "short",
     year: "numeric",
     hour: "2-digit",
@@ -38,1670 +62,1159 @@ function formatDateTime(d: Date): string {
   });
 }
 
-// ── Confetti ─────────────────────────────────────────────────────────────────
+const FAKE_NAMES = [
+  "Raj Medical Store",
+  "Krishna Mart",
+  "Sharma Grocery",
+  "Gupta Electronics",
+  "Om Bakery",
+];
 
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  color: string;
-  size: number;
-  rotation: number;
-  rotationSpeed: number;
-  opacity: number;
-  shape: "rect" | "circle" | "triangle";
-}
+const USER_NAMES = [
+  "Rahul Sharma",
+  "Priya Patel",
+  "Amit Kumar",
+  "Sneha Singh",
+  "Rohit Verma",
+];
 
-function ConfettiCanvas() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const particlesRef = useRef<Particle[]>([]);
-  const rafRef = useRef<number>(0);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-
-    const colors = [
-      "#5f259f",
-      "#9b59b6",
-      "#00b85c",
-      "#27ae60",
-      "#f39c12",
-      "#e74c3c",
-      "#3498db",
-      "#e91e8c",
-      "#ffd700",
-      "#ff6b6b",
-      "#4ecdc4",
-      "#45b7d1",
-    ];
-    const shapes: Array<"rect" | "circle" | "triangle"> = [
-      "rect",
-      "circle",
-      "triangle",
-    ];
-
-    // Burst from center-top area
-    const cx = canvas.width / 2;
-    const cy = canvas.height * 0.3;
-
-    for (let i = 0; i < 160; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 4 + Math.random() * 10;
-      particlesRef.current.push({
-        x: cx + (Math.random() - 0.5) * 60,
-        y: cy + (Math.random() - 0.5) * 30,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 4,
-        color: colors[Math.floor(Math.random() * colors.length)],
-        size: 5 + Math.random() * 9,
-        rotation: Math.random() * Math.PI * 2,
-        rotationSpeed: (Math.random() - 0.5) * 0.2,
-        opacity: 1,
-        shape: shapes[Math.floor(Math.random() * shapes.length)],
-      });
-    }
-
-    const draw = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      particlesRef.current = particlesRef.current.filter(
-        (p) => p.opacity > 0.01,
-      );
-
-      for (const p of particlesRef.current) {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += 0.25; // gravity
-        p.vx *= 0.99;
-        p.rotation += p.rotationSpeed;
-        p.opacity -= 0.008;
-
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, p.opacity);
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rotation);
-        ctx.fillStyle = p.color;
-
-        if (p.shape === "rect") {
-          ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
-        } else if (p.shape === "circle") {
-          ctx.beginPath();
-          ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          ctx.beginPath();
-          ctx.moveTo(0, -p.size / 2);
-          ctx.lineTo(p.size / 2, p.size / 2);
-          ctx.lineTo(-p.size / 2, p.size / 2);
-          ctx.closePath();
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-
-      if (particlesRef.current.length > 0) {
-        rafRef.current = requestAnimationFrame(draw);
-      }
-    };
-
-    rafRef.current = requestAnimationFrame(draw);
-    return () => {
-      cancelAnimationFrame(rafRef.current);
-    };
-  }, []);
-
+// ── Status Bar ────────────────────────────────────────────
+function StatusBar() {
   return (
-    <canvas
-      ref={canvasRef}
-      className="pointer-events-none fixed inset-0 z-50"
-    />
-  );
-}
-
-// ── PhonePe Logo SVG ─────────────────────────────────────────────────────────
-
-function PhonePeLogo({ size = 28 }: { size?: number }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width={size}
-      height={size}
-      viewBox="0 0 40 40"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <rect width="40" height="40" rx="10" fill="white" fillOpacity="0.15" />
-      <path
-        d="M20 6C12.268 6 6 12.268 6 20C6 27.732 12.268 34 20 34C27.732 34 34 27.732 34 20C34 12.268 27.732 6 20 6Z"
-        fill="white"
-        fillOpacity="0.9"
-      />
-      <path
-        d="M16 14H22C24.209 14 26 15.791 26 18C26 20.209 24.209 22 22 22H18V27H16V14Z"
-        fill="#5f259f"
-      />
-      <rect
-        x="18"
-        y="16"
-        width="3.5"
-        height="4"
-        rx="1.5"
-        fill="#5f259f"
-        opacity="0"
-      />
-    </svg>
-  );
-}
-
-// ── Animated Checkmark ───────────────────────────────────────────────────────
-
-function AnimatedCheckmark() {
-  return (
-    <div
-      className="relative flex items-center justify-center"
-      style={{ width: 120, height: 120 }}
-    >
-      {/* Pulse rings */}
-      <div
-        className="absolute rounded-full"
-        style={{
-          width: 120,
-          height: 120,
-          background: "oklch(0.56 0.2 145 / 0.15)",
-          animation: "confetti-ring-1 1.8s ease-out infinite",
-        }}
-      />
-      <div
-        className="absolute rounded-full"
-        style={{
-          width: 120,
-          height: 120,
-          background: "oklch(0.56 0.2 145 / 0.1)",
-          animation: "confetti-ring-1 1.8s ease-out 0.4s infinite",
-        }}
-      />
-      {/* Green circle */}
-      <div
-        className="relative flex items-center justify-center rounded-full"
-        style={{
-          width: 88,
-          height: 88,
-          background:
-            "linear-gradient(135deg, oklch(0.62 0.22 145), oklch(0.5 0.19 145))",
-          boxShadow: "0 8px 32px oklch(0.56 0.2 145 / 0.45)",
-          animation:
-            "check-circle-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards",
-        }}
-      >
-        <svg
-          aria-hidden="true"
-          width="46"
-          height="46"
-          viewBox="0 0 46 46"
-          fill="none"
-        >
-          <polyline
-            className="check-path"
-            points="10,24 20,34 38,14"
-            stroke="white"
-            strokeWidth="4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </svg>
+    <div className="flex items-center justify-between px-4 py-1 text-white text-xs">
+      <span className="font-semibold">
+        {new Date().toLocaleTimeString("en-IN", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        })}
+      </span>
+      <div className="flex items-center gap-1.5">
+        <Signal size={12} />
+        <Wifi size={12} />
+        <Battery size={14} />
       </div>
     </div>
   );
 }
 
-// ── Processing Step Text ──────────────────────────────────────────────────────
-
-const STEPS = [
-  "Initiating payment...",
-  "Verifying UPI ID...",
-  "Connecting to bank...",
-  "Processing transaction...",
-];
-
-function ProcessingOverlay({ onComplete }: { onComplete: () => void }) {
-  const [currentStep, setCurrentStep] = useState(0);
-  const [stepVisible, setStepVisible] = useState(true);
-
-  useEffect(() => {
-    if (currentStep >= STEPS.length) {
-      const t = setTimeout(onComplete, 200);
-      return () => clearTimeout(t);
-    }
-
-    const t = setTimeout(() => {
-      setStepVisible(false);
-      const t2 = setTimeout(() => {
-        setCurrentStep((prev) => prev + 1);
-        setStepVisible(true);
-      }, 200);
-      return () => clearTimeout(t2);
-    }, 800);
-
-    return () => clearTimeout(t);
-  }, [currentStep, onComplete]);
-
+// ── PhonePe Header ────────────────────────────────────────
+function PhonePeHeader({
+  onBack,
+  title,
+}: { onBack?: () => void; title?: string }) {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{
-        background: "rgba(10, 4, 20, 0.72)",
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
-      }}
-      data-ocid="payment.loading_state"
-    >
-      {/* Card */}
-      <div
-        className="flex flex-col items-center gap-6"
-        style={{
-          background: "white",
-          borderRadius: 24,
-          padding: "40px 36px",
-          width: "calc(100% - 48px)",
-          maxWidth: 340,
-          boxShadow:
-            "0 32px 80px rgba(0,0,0,0.35), 0 0 0 1px rgba(255,255,255,0.06)",
-          animation: "modal-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards",
-        }}
-      >
-        {/* PhonePe brand mark */}
-        <div className="flex items-center gap-2.5" style={{ marginBottom: -8 }}>
-          <div
-            className="flex items-center justify-center rounded-xl"
-            style={{
-              width: 36,
-              height: 36,
-              background: "linear-gradient(135deg, #5f259f, #8b3fc4)",
-            }}
+    <div className="bg-phonepay-header text-white">
+      <StatusBar />
+      <div className="flex items-center gap-3 px-4 pb-3">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="p-1 hover:bg-white/10 rounded-full transition-colors"
           >
-            <svg
-              aria-hidden="true"
-              width="20"
-              height="20"
-              viewBox="0 0 40 40"
-              fill="none"
-            >
-              <path
-                d="M20 6C12.268 6 6 12.268 6 20C6 27.732 12.268 34 20 34C27.732 34 34 27.732 34 20C34 12.268 27.732 6 20 6Z"
-                fill="white"
-                fillOpacity="0.9"
-              />
-              <path
-                d="M16 14H22C24.209 14 26 15.791 26 18C26 20.209 24.209 22 22 22H18V27H16V14Z"
-                fill="#5f259f"
-              />
-            </svg>
-          </div>
-          <span
-            style={{
-              fontFamily: "Bricolage Grotesque, sans-serif",
-              fontSize: 18,
-              fontWeight: 800,
-              color: "#5f259f",
-              letterSpacing: "-0.3px",
-            }}
-          >
-            PhonePe
-          </span>
-        </div>
-
-        {/* Spinner */}
-        <div
-          className="relative flex items-center justify-center"
-          style={{ width: 72, height: 72 }}
-        >
-          {/* Outer ring */}
-          <div
-            style={{
-              position: "absolute",
-              width: 72,
-              height: 72,
-              borderRadius: "50%",
-              border: "3px solid oklch(0.92 0.008 305)",
-            }}
-          />
-          {/* Spinning arc */}
-          <div
-            style={{
-              position: "absolute",
-              width: 72,
-              height: 72,
-              borderRadius: "50%",
-              border: "3px solid transparent",
-              borderTopColor: "#5f259f",
-              borderRightColor: "#8b3fc4",
-              animation: "spin 0.8s linear infinite",
-            }}
-          />
-          {/* UPI badge center */}
-          <div
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: "50%",
-              background: "linear-gradient(135deg, #5f259f, #8b3fc4)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <span
-              style={{
-                color: "white",
-                fontSize: 9,
-                fontWeight: 700,
-                letterSpacing: "0.08em",
-              }}
-            >
+            <ArrowLeft size={20} />
+          </button>
+        )}
+        {title ? (
+          <span className="font-semibold text-base">{title}</span>
+        ) : (
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 bg-white rounded-full flex items-center justify-center">
+              <span className="text-[10px] font-black text-purple-700">Pe</span>
+            </div>
+            <span className="font-display font-bold text-xl tracking-tight">
+              PhonePe
+            </span>
+            <span className="text-[9px] bg-white/20 border border-white/30 rounded px-1.5 py-0.5 font-medium uppercase tracking-wide">
               UPI
             </span>
           </div>
-        </div>
-
-        {/* Step text */}
-        <div style={{ textAlign: "center", minHeight: 52 }}>
-          <div
-            style={{
-              fontSize: 16,
-              fontWeight: 700,
-              color: "#1a0d2e",
-              fontFamily: "Sora, sans-serif",
-              transition: "opacity 0.2s ease",
-              opacity: stepVisible && currentStep < STEPS.length ? 1 : 0,
-              letterSpacing: "-0.2px",
-            }}
-          >
-            {STEPS[Math.min(currentStep, STEPS.length - 1)]}
-          </div>
-          <div
-            style={{
-              marginTop: 6,
-              fontSize: 12,
-              color: "oklch(0.6 0.012 280)",
-              fontFamily: "Sora, sans-serif",
-            }}
-          >
-            Please do not close the app
-          </div>
-        </div>
-
-        {/* Step dots */}
-        <div className="flex items-center gap-2" style={{ marginTop: -8 }}>
-          {STEPS.map((step, i) => (
-            <div
-              key={step}
-              style={{
-                width: i === currentStep ? 20 : 7,
-                height: 7,
-                borderRadius: 4,
-                background:
-                  i <= currentStep ? "#5f259f" : "oklch(0.88 0.01 280)",
-                transition: "all 0.3s ease",
-              }}
-            />
-          ))}
-        </div>
-
-        {/* Secure UPI footer */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            color: "oklch(0.65 0.012 280)",
-            fontSize: 11,
-            marginTop: -8,
-          }}
-        >
-          <svg
-            aria-hidden="true"
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-          >
-            <path
-              d="M12 2L4 6v6c0 5.25 3.5 10.15 8 11.5C16.5 22.15 20 17.25 20 12V6L12 2z"
-              fill="oklch(0.56 0.2 145)"
-            />
-          </svg>
-          <span>Secured by NPCI BHIM UPI</span>
-        </div>
+        )}
       </div>
     </div>
   );
 }
 
-// ── Success Screen ────────────────────────────────────────────────────────────
-
-interface SuccessData {
-  recipientName: string;
-  upiId: string;
-  amount: number;
-  note: string;
-  txnId: string;
-  upiRef: string;
-  timestamp: Date;
-}
-
-function SuccessScreen({
-  data,
-  onNewPayment,
-}: {
-  data: SuccessData;
-  onNewPayment: () => void;
-}) {
-  const [showConfetti, setShowConfetti] = useState(true);
+// ── QR Scanner Screen ─────────────────────────────────────
+function QRScannerScreen({
+  onBack,
+  onScanned,
+}: { onBack: () => void; onScanned: () => void }) {
+  const [progress, setProgress] = useState(0);
 
   useEffect(() => {
-    const t = setTimeout(() => setShowConfetti(false), 4500);
-    return () => clearTimeout(t);
-  }, []);
-
-  const handleShare = useCallback(async () => {
-    const text = `✅ PhonePe Payment Successful!\n₹${data.amount.toFixed(2)} paid to ${data.recipientName}\nTxn ID: ${data.txnId}\n${formatDateTime(data.timestamp)}`;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "Payment Successful", text });
-      } catch {
-        // user cancelled
-      }
-    } else {
-      toast.success("Screenshot and share! 📸", {
-        description: "Share this payment receipt with your friends",
-        duration: 3000,
+    const interval = setInterval(() => {
+      setProgress((p) => {
+        if (p >= 100) {
+          clearInterval(interval);
+          setTimeout(onScanned, 200);
+          return 100;
+        }
+        return p + 5;
       });
-    }
-  }, [data]);
+    }, 100);
+    return () => clearInterval(interval);
+  }, [onScanned]);
 
   return (
-    <div
-      className="fixed inset-0 flex flex-col overflow-hidden"
-      style={{ background: "#f0faf4", fontFamily: "Sora, sans-serif" }}
-      data-ocid="payment.success_state"
-    >
-      {showConfetti && <ConfettiCanvas />}
+    <div className="flex flex-col h-full bg-gray-950">
+      <PhonePeHeader onBack={onBack} title="Scan QR Code" />
+      <div className="flex-1 flex flex-col items-center justify-center p-6 gap-6">
+        {/* Viewfinder */}
+        <div data-ocid="qr.scan_canvas_target" className="relative w-64 h-64">
+          {/* Corner brackets */}
+          {CORNER_POSITIONS.map((pos) => (
+            <div key={pos} className={`absolute ${pos} w-10 h-10`}>
+              <div className="absolute top-0 left-0 w-full h-0.5 bg-phonepay-accent" />
+              <div className="absolute top-0 left-0 h-full w-0.5 bg-phonepay-accent" />
+            </div>
+          ))}
 
-      {/* Header strip */}
-      <div
-        style={{
-          background: "linear-gradient(135deg, #00b85c, #00963f)",
-          height: 6,
-          flexShrink: 0,
-        }}
-      />
-
-      {/* PhonePe top bar */}
-      <div
-        style={{
-          background: "linear-gradient(135deg, #5f259f, #8b3fc4)",
-          padding: "14px 20px",
-          flexShrink: 0,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-        }}
-      >
-        <div className="flex items-center gap-2">
-          <PhonePeLogo size={32} />
-          <span
-            style={{
-              fontFamily: "Bricolage Grotesque, sans-serif",
-              fontSize: 20,
-              fontWeight: 800,
-              color: "white",
-              letterSpacing: "-0.3px",
-            }}
-          >
-            PhonePe
-          </span>
-        </div>
-        <span
-          style={{
-            color: "rgba(255,255,255,0.75)",
-            fontSize: 11,
-            fontWeight: 600,
-            letterSpacing: "0.08em",
-          }}
-        >
-          BHIM UPI
-        </span>
-      </div>
-
-      {/* Scrollable content */}
-      <div
-        className="flex-1 overflow-y-auto"
-        style={{ overscrollBehavior: "contain" }}
-      >
-        <div
-          style={{
-            maxWidth: 420,
-            margin: "0 auto",
-            padding: "0 16px 100px",
-          }}
-        >
-          {/* Success icon & title */}
+          {/* Grid overlay — static decorative element */}
           <div
-            className="flex flex-col items-center pt-10 pb-6"
-            style={{ animation: "slide-up-fade 0.4s ease-out forwards" }}
+            aria-hidden="true"
+            className="absolute inset-2 grid grid-cols-4 grid-rows-4 opacity-10"
           >
-            <AnimatedCheckmark />
-            <h1
-              style={{
-                marginTop: 20,
-                fontFamily: "Bricolage Grotesque, sans-serif",
-                fontSize: 26,
-                fontWeight: 800,
-                color: "#1a3d2b",
-                letterSpacing: "-0.5px",
-                textAlign: "center",
-              }}
-            >
-              Payment Successful!
-            </h1>
-            <p
-              style={{
-                color: "#4a7a5a",
-                fontSize: 14,
-                marginTop: 4,
-                textAlign: "center",
-              }}
-            >
-              Your payment has been processed
-            </p>
-          </div>
-
-          {/* Amount card */}
-          <div
-            style={{
-              background: "white",
-              borderRadius: 20,
-              padding: "24px 20px 20px",
-              boxShadow:
-                "0 4px 20px rgba(0, 184, 92, 0.12), 0 1px 4px rgba(0,0,0,0.04)",
-              border: "1px solid rgba(0, 184, 92, 0.15)",
-              marginBottom: 12,
-              animation: "slide-up-fade 0.4s ease-out 0.1s both",
-              textAlign: "center",
-            }}
-          >
-            <div
-              style={{
-                fontSize: 42,
-                fontWeight: 900,
-                color: "#1a3d2b",
-                fontFamily: "Bricolage Grotesque, sans-serif",
-                letterSpacing: "-1.5px",
-              }}
-            >
-              ₹{formatCurrency(data.amount)}
-            </div>
-            <div
-              style={{
-                color: "#4a7a5a",
-                fontSize: 13,
-                marginTop: 6,
-              }}
-            >
-              Paid to
-            </div>
-            <div
-              style={{
-                color: "#1a3d2b",
-                fontSize: 18,
-                fontWeight: 700,
-                marginTop: 2,
-                letterSpacing: "-0.2px",
-              }}
-            >
-              {data.recipientName}
-            </div>
-            <div
-              style={{
-                color: "#7aab8a",
-                fontSize: 12,
-                marginTop: 2,
-                fontFamily: "Geist Mono, monospace",
-              }}
-            >
-              {data.upiId}
-            </div>
-            {data.note && (
-              <div
-                style={{
-                  marginTop: 12,
-                  background: "#f0faf4",
-                  borderRadius: 10,
-                  padding: "8px 14px",
-                  color: "#4a7a5a",
-                  fontSize: 13,
-                  fontStyle: "italic",
-                }}
-              >
-                "{data.note}"
-              </div>
-            )}
-          </div>
-
-          {/* Transaction details card */}
-          <div
-            style={{
-              background: "white",
-              borderRadius: 20,
-              padding: "18px 20px",
-              boxShadow: "0 2px 12px rgba(0,0,0,0.05)",
-              marginBottom: 12,
-              animation: "slide-up-fade 0.4s ease-out 0.18s both",
-            }}
-          >
-            <div
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                color: "#5f259f",
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-                marginBottom: 14,
-              }}
-            >
-              Transaction Details
-            </div>
             {[
-              { label: "Transaction ID", value: data.txnId, mono: true },
-              { label: "UPI Ref. ID", value: data.upiRef, mono: true },
-              { label: "Date & Time", value: formatDateTime(data.timestamp) },
-              { label: "Payment Method", value: "UPI" },
-              { label: "Status", value: "SUCCESS", success: true },
-            ].map(({ label, value, mono, success }, i, arr) => (
-              <div
-                key={label}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: 12,
-                  paddingTop: i > 0 ? 11 : 0,
-                  paddingBottom: 11,
-                  borderBottom:
-                    i < arr.length - 1 ? "1px solid #f0f0f4" : "none",
-                }}
-              >
-                <span style={{ color: "#7a8a8a", fontSize: 13, flexShrink: 0 }}>
-                  {label}
-                </span>
-                <span
-                  style={{
-                    color: success ? "#00963f" : "#1a1a2e",
-                    fontSize: 13,
-                    fontWeight: success ? 700 : 500,
-                    textAlign: "right",
-                    fontFamily: mono ? "Geist Mono, monospace" : undefined,
-                    wordBreak: "break-all",
-                    letterSpacing: mono ? "0.02em" : undefined,
-                  }}
-                >
-                  {value}
-                </span>
-              </div>
+              "c0",
+              "c1",
+              "c2",
+              "c3",
+              "c4",
+              "c5",
+              "c6",
+              "c7",
+              "c8",
+              "c9",
+              "c10",
+              "c11",
+              "c12",
+              "c13",
+              "c14",
+              "c15",
+            ].map((id) => (
+              <div key={id} className="border border-gray-400" />
             ))}
           </div>
 
-          {/* NPCI badge */}
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              gap: 6,
-              animation: "slide-up-fade 0.4s ease-out 0.26s both",
-              marginBottom: 4,
+          {/* Scan line */}
+          <motion.div
+            className="absolute inset-x-2 h-0.5 bg-phonepay-accent shadow-[0_0_8px_oklch(0.65_0.22_305)]"
+            animate={{ top: ["10%", "88%", "10%"] }}
+            transition={{
+              duration: 2,
+              repeat: Number.POSITIVE_INFINITY,
+              ease: "easeInOut",
             }}
-          >
-            <div
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                padding: "6px 14px",
-                borderRadius: 20,
-                background: "rgba(0, 184, 92, 0.1)",
-                border: "1px solid rgba(0, 184, 92, 0.2)",
-              }}
-            >
-              <div
-                style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: "50%",
-                  background: "#00b85c",
-                  animation: "pulse-dot 1.5s ease-in-out infinite",
-                }}
-              />
-              <span
-                style={{
-                  color: "#007a3a",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  letterSpacing: "0.04em",
-                }}
-              >
-                COMPLETED
-              </span>
-            </div>
-          </div>
+          />
 
-          <div
-            style={{
-              textAlign: "center",
-              marginTop: 12,
-              color: "#9aabaa",
-              fontSize: 11,
-              animation: "slide-up-fade 0.4s ease-out 0.3s both",
-            }}
-          >
-            Secured by{" "}
-            <span style={{ color: "#5f259f", fontWeight: 600 }}>
-              NPCI BHIM UPI
-            </span>
-          </div>
+          {/* Inner dark overlay */}
+          <div className="absolute inset-0 bg-black/30 rounded" />
         </div>
-      </div>
 
-      {/* Bottom action bar */}
-      <div
-        style={{
-          position: "fixed",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          padding: "12px 16px 24px",
-          background: "white",
-          borderTop: "1px solid #e8f5ee",
-          boxShadow: "0 -4px 20px rgba(0,0,0,0.06)",
-          display: "flex",
-          gap: 10,
-          maxWidth: 420,
-          margin: "0 auto",
-        }}
-      >
-        <button
-          type="button"
-          data-ocid="payment.share_button"
-          onClick={handleShare}
-          style={{
-            flex: 1,
-            padding: "13px",
-            borderRadius: 12,
-            background: "rgba(95, 37, 159, 0.08)",
-            border: "1.5px solid rgba(95, 37, 159, 0.2)",
-            color: "#5f259f",
-            fontSize: 14,
-            fontWeight: 600,
-            cursor: "pointer",
-            fontFamily: "Sora, sans-serif",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 6,
-            transition: "all 0.15s",
-          }}
-        >
-          <svg
-            aria-hidden="true"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        <div className="text-center">
+          <motion.p
+            className="text-white font-medium text-base"
+            animate={{ opacity: [1, 0.5, 1] }}
+            transition={{ duration: 1.2, repeat: Number.POSITIVE_INFINITY }}
           >
-            <circle cx="18" cy="5" r="3" />
-            <circle cx="6" cy="12" r="3" />
-            <circle cx="18" cy="19" r="3" />
-            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-          </svg>
-          Share
-        </button>
-        <button
-          type="button"
-          data-ocid="payment.new_payment_button"
-          onClick={onNewPayment}
-          style={{
-            flex: 2,
-            padding: "13px",
-            borderRadius: 12,
-            background: "linear-gradient(135deg, #5f259f, #8b3fc4)",
-            border: "none",
-            color: "white",
-            fontSize: 14,
-            fontWeight: 700,
-            cursor: "pointer",
-            fontFamily: "Sora, sans-serif",
-            letterSpacing: "-0.1px",
-            boxShadow: "0 4px 16px rgba(95, 37, 159, 0.35)",
-            transition: "all 0.15s",
-          }}
-        >
-          + New Payment
-        </button>
+            Scanning...
+          </motion.p>
+          <p className="text-gray-400 text-sm mt-1">
+            Hold QR code steady inside the frame
+          </p>
+        </div>
+
+        {/* Progress */}
+        <div className="w-64">
+          <div className="h-1 bg-gray-800 rounded-full overflow-hidden">
+            <motion.div
+              className="h-full bg-phonepay-accent rounded-full"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <p className="text-gray-500 text-xs text-center mt-1.5">
+            {progress}% scanned
+          </p>
+        </div>
       </div>
     </div>
   );
 }
 
-// ── Payment Form ──────────────────────────────────────────────────────────────
-
-type AppState = "form" | "processing" | "success";
-
-export default function PrankPhonePe() {
-  const [appState, setAppState] = useState<AppState>("form");
-  const [recipientName, setRecipientName] = useState("");
-  const [upiId, setUpiId] = useState("");
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [successData, setSuccessData] = useState<SuccessData | null>(null);
-
-  const validate = () => {
-    const newErrors: Record<string, string> = {};
-    if (!recipientName.trim())
-      newErrors.recipientName = "Recipient name is required";
-    if (!amount || Number(amount) <= 0)
-      newErrors.amount = "Enter a valid amount";
-    return newErrors;
-  };
-
-  const handlePay = () => {
-    const newErrors = validate();
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
-      return;
-    }
-    setErrors({});
-    setAppState("processing");
-  };
-
-  const handleProcessingComplete = useCallback(() => {
-    const data: SuccessData = {
-      recipientName: recipientName.trim() || "Unknown",
-      upiId: upiId.trim() || "unknown@upi",
-      amount: Number(amount) || 0,
-      note: note.trim(),
-      txnId: generateTxnId(),
-      upiRef: generateUpiRef(),
-      timestamp: new Date(),
-    };
-    setSuccessData(data);
-    setAppState("success");
-  }, [recipientName, upiId, amount, note]);
-
-  const handleNewPayment = () => {
-    setRecipientName("");
-    setUpiId("");
-    setAmount("");
-    setNote("");
-    setErrors({});
-    setSuccessData(null);
-    setAppState("form");
-  };
-
-  if (appState === "success" && successData) {
-    return <SuccessScreen data={successData} onNewPayment={handleNewPayment} />;
-  }
-
+// ── QR Confirm Screen ────────────────────────────────────
+function QRConfirmScreen({
+  merchantName,
+  onBack,
+  onProceed,
+}: {
+  merchantName: string;
+  onBack: () => void;
+  onProceed: () => void;
+}) {
   return (
-    <>
-      {appState === "processing" && (
-        <ProcessingOverlay onComplete={handleProcessingComplete} />
-      )}
-      <div
-        className="min-h-screen flex flex-col"
-        style={{
-          background: "#f5f3fa",
-          fontFamily: "Sora, sans-serif",
-          backgroundImage:
-            "radial-gradient(circle at 20% 0%, rgba(95, 37, 159, 0.06) 0%, transparent 50%)",
-        }}
-      >
-        {/* Header */}
-        <header
-          style={{
-            background:
-              "linear-gradient(135deg, #3d0e70 0%, #5f259f 60%, #8b3fc4 100%)",
-            padding: "0",
-            flexShrink: 0,
-          }}
+    <div className="flex flex-col h-full bg-background">
+      <PhonePeHeader onBack={onBack} title="QR Scanned" />
+      <div className="flex-1 flex flex-col items-center justify-center p-6 gap-6">
+        <motion.div
+          initial={{ scale: 0.6, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 280, damping: 20 }}
+          className="flex flex-col items-center gap-4"
         >
-          {/* Status bar */}
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              padding: "10px 20px 0",
-              color: "rgba(255,255,255,0.8)",
-              fontSize: 12,
-              fontWeight: 600,
-            }}
-          >
-            <span>
-              {new Date().toLocaleTimeString("en-IN", {
-                hour: "2-digit",
-                minute: "2-digit",
-                hour12: false,
-              })}
-            </span>
-            <div className="flex items-center gap-2">
-              <svg
-                aria-hidden="true"
-                width="16"
-                height="11"
-                viewBox="0 0 16 11"
-                fill="none"
-              >
-                <rect
-                  x="0"
-                  y="4"
-                  width="3"
-                  height="7"
-                  rx="0.5"
-                  fill="rgba(255,255,255,0.85)"
-                />
-                <rect
-                  x="4.5"
-                  y="2.5"
-                  width="3"
-                  height="8.5"
-                  rx="0.5"
-                  fill="rgba(255,255,255,0.85)"
-                />
-                <rect
-                  x="9"
-                  y="1"
-                  width="3"
-                  height="10"
-                  rx="0.5"
-                  fill="rgba(255,255,255,0.85)"
-                />
-                <rect
-                  x="13.5"
-                  y="0"
-                  width="2.5"
-                  height="11"
-                  rx="0.5"
-                  fill="rgba(255,255,255,0.85)"
-                />
-              </svg>
-              <svg
-                aria-hidden="true"
-                width="15"
-                height="11"
-                viewBox="0 0 15 11"
-                fill="none"
-              >
-                <path
-                  d="M7.5 2.5C9.5 2.5 11.3 3.3 12.6 4.7L14 3.2C12.3 1.2 9.9 0 7.5 0C5.1 0 2.7 1.2 1 3.2L2.4 4.7C3.7 3.3 5.5 2.5 7.5 2.5Z"
-                  fill="rgba(255,255,255,0.85)"
-                />
-                <path
-                  d="M7.5 5C8.7 5 9.8 5.5 10.5 6.3L11.9 4.8C10.8 3.7 9.2 3 7.5 3C5.8 3 4.2 3.7 3.1 4.8L4.5 6.3C5.2 5.5 6.3 5 7.5 5Z"
-                  fill="rgba(255,255,255,0.85)"
-                />
-                <circle
-                  cx="7.5"
-                  cy="8.5"
-                  r="1.5"
-                  fill="rgba(255,255,255,0.85)"
-                />
-              </svg>
-              <div style={{ display: "flex", gap: 1 }}>
-                <div
-                  style={{
-                    width: 22,
-                    height: 11,
-                    borderRadius: 2.5,
-                    border: "1.5px solid rgba(255,255,255,0.7)",
-                    padding: "1.5px",
-                    display: "flex",
-                    alignItems: "center",
-                  }}
-                >
-                  <div
-                    style={{
-                      width: "72%",
-                      height: "100%",
-                      background: "rgba(255,255,255,0.9)",
-                      borderRadius: 1,
-                    }}
-                  />
-                </div>
-              </div>
+          {/* Green checkmark */}
+          <div className="relative">
+            <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center">
+              <CheckCircle2 size={44} className="text-green-500" />
             </div>
+            <motion.div
+              className="absolute inset-0 rounded-full border-2 border-green-400"
+              animate={{ scale: [1, 1.4], opacity: [0.6, 0] }}
+              transition={{ duration: 1.2, repeat: Number.POSITIVE_INFINITY }}
+            />
           </div>
 
-          {/* App title row */}
-          <div
-            style={{
-              maxWidth: 420,
-              margin: "0 auto",
-              padding: "16px 20px 22px",
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-            }}
-          >
-            <PhonePeLogo size={40} />
-            <div>
-              <div
-                style={{
-                  fontFamily: "Bricolage Grotesque, sans-serif",
-                  fontSize: 24,
-                  fontWeight: 800,
-                  color: "white",
-                  letterSpacing: "-0.5px",
-                  lineHeight: 1.1,
-                }}
-              >
-                PhonePe
-              </div>
-              <div
-                style={{
-                  fontSize: 11,
-                  color: "rgba(255,255,255,0.65)",
-                  fontWeight: 500,
-                  marginTop: 1,
-                }}
-              >
-                UPI Payment
-              </div>
-            </div>
-            <div
-              style={{
-                marginLeft: "auto",
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                background: "rgba(255,255,255,0.15)",
-                borderRadius: 20,
-                padding: "5px 10px",
-                backdropFilter: "blur(8px)",
-              }}
-            >
-              <svg
-                aria-hidden="true"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-              >
-                <path
-                  d="M12 2L4 6v6c0 5.25 3.5 10.15 8 11.5C16.5 22.15 20 17.25 20 12V6L12 2z"
-                  fill="rgba(255,255,255,0.9)"
-                />
-              </svg>
-              <span style={{ color: "white", fontSize: 11, fontWeight: 600 }}>
-                Secure
+          <div className="text-center">
+            <p className="text-green-600 font-semibold text-base">
+              QR Scanned Successfully!
+            </p>
+            <div className="flex items-center gap-2 justify-center mt-3">
+              <Store size={18} className="text-muted-foreground" />
+              <span className="font-display font-bold text-xl text-foreground">
+                {merchantName}
               </span>
             </div>
+            <p className="text-muted-foreground text-sm mt-1">
+              Verified Merchant · UPI ID:{" "}
+              {merchantName.replace(/\s+/g, "").toLowerCase()}@upi
+            </p>
           </div>
-        </header>
 
-        {/* Main form */}
-        <main
-          className="flex-1 overflow-y-auto"
-          style={{ padding: "0 0 32px" }}
+          <div className="flex items-center gap-1.5 bg-green-50 border border-green-200 rounded-lg px-3 py-2">
+            <Shield size={14} className="text-green-600" />
+            <span className="text-green-700 text-xs">
+              NPCI Verified Merchant
+            </span>
+          </div>
+        </motion.div>
+
+        <Button
+          data-ocid="qr.proceed_button"
+          onClick={onProceed}
+          className="w-full bg-phonepay-btn hover:bg-phonepay-btn-hover text-white font-semibold py-3 rounded-xl text-base"
         >
-          <div style={{ maxWidth: 420, margin: "0 auto", padding: "0 16px" }}>
-            {/* Recipient avatar section */}
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                padding: "24px 0 20px",
-                animation: "slide-up-fade 0.35s ease-out forwards",
-              }}
-            >
-              <div
-                style={{
-                  width: 60,
-                  height: 60,
-                  borderRadius: "50%",
-                  background: "linear-gradient(135deg, #5f259f, #8b3fc4)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  marginBottom: 10,
-                  boxShadow: "0 4px 16px rgba(95, 37, 159, 0.3)",
-                }}
-              >
-                <svg
-                  aria-hidden="true"
-                  width="28"
-                  height="28"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="white"
-                  strokeWidth="1.8"
-                >
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                  <circle cx="12" cy="7" r="4" />
-                </svg>
-              </div>
-              <h2
-                style={{
-                  fontFamily: "Bricolage Grotesque, sans-serif",
-                  fontSize: 20,
-                  fontWeight: 700,
-                  color: "#1a0d2e",
-                  letterSpacing: "-0.3px",
-                }}
-              >
-                Send Money
-              </h2>
-              <p style={{ color: "#7a6a8a", fontSize: 13, marginTop: 2 }}>
-                Enter payment details below
-              </p>
-            </div>
-
-            {/* Form card */}
-            <div
-              style={{
-                background: "white",
-                borderRadius: 20,
-                padding: "20px",
-                boxShadow:
-                  "0 4px 20px rgba(95, 37, 159, 0.08), 0 1px 4px rgba(0,0,0,0.04)",
-                animation: "slide-up-fade 0.35s ease-out 0.05s both",
-              }}
-            >
-              {/* Recipient Name */}
-              <div style={{ marginBottom: 16 }}>
-                <label
-                  htmlFor="recipientName"
-                  style={{
-                    display: "block",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: "#5f259f",
-                    marginBottom: 6,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
-                  }}
-                >
-                  Recipient Name
-                </label>
-                <div
-                  style={{
-                    position: "relative",
-                    borderRadius: 12,
-                    border: errors.recipientName
-                      ? "1.5px solid #e74c3c"
-                      : "1.5px solid #e8e4f0",
-                    background: "#faf9fc",
-                    transition: "border-color 0.2s",
-                    display: "flex",
-                    alignItems: "center",
-                  }}
-                >
-                  <div
-                    style={{
-                      position: "absolute",
-                      left: 12,
-                      color: "#9a8ab0",
-                      display: "flex",
-                    }}
-                  >
-                    <svg
-                      aria-hidden="true"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                      <circle cx="12" cy="7" r="4" />
-                    </svg>
-                  </div>
-                  <input
-                    id="recipientName"
-                    type="text"
-                    data-ocid="payment.recipient_input"
-                    value={recipientName}
-                    onChange={(e) => {
-                      setRecipientName(e.target.value);
-                      if (errors.recipientName)
-                        setErrors((prev) => ({ ...prev, recipientName: "" }));
-                    }}
-                    placeholder="e.g. Rahul Sharma"
-                    autoComplete="name"
-                    style={{
-                      width: "100%",
-                      height: 48,
-                      paddingLeft: 38,
-                      paddingRight: 14,
-                      background: "transparent",
-                      border: "none",
-                      outline: "none",
-                      fontSize: 15,
-                      fontFamily: "Sora, sans-serif",
-                      color: "#1a0d2e",
-                    }}
-                  />
-                </div>
-                {errors.recipientName && (
-                  <p
-                    style={{
-                      color: "#e74c3c",
-                      fontSize: 11,
-                      marginTop: 5,
-                      fontWeight: 500,
-                    }}
-                    data-ocid="payment.error_state"
-                  >
-                    {errors.recipientName}
-                  </p>
-                )}
-              </div>
-
-              {/* UPI ID */}
-              <div style={{ marginBottom: 16 }}>
-                <label
-                  htmlFor="upiId"
-                  style={{
-                    display: "block",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: "#5f259f",
-                    marginBottom: 6,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
-                  }}
-                >
-                  UPI ID
-                </label>
-                <div
-                  style={{
-                    position: "relative",
-                    borderRadius: 12,
-                    border: "1.5px solid #e8e4f0",
-                    background: "#faf9fc",
-                    display: "flex",
-                    alignItems: "center",
-                  }}
-                >
-                  <div
-                    style={{
-                      position: "absolute",
-                      left: 12,
-                      color: "#9a8ab0",
-                      display: "flex",
-                    }}
-                  >
-                    <svg
-                      aria-hidden="true"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <rect x="2" y="4" width="20" height="16" rx="2" />
-                      <path d="M7 15h0M2 9.5h20" />
-                    </svg>
-                  </div>
-                  <input
-                    id="upiId"
-                    type="text"
-                    data-ocid="payment.upi_input"
-                    value={upiId}
-                    onChange={(e) => setUpiId(e.target.value)}
-                    placeholder="e.g. name@upi"
-                    autoComplete="off"
-                    style={{
-                      width: "100%",
-                      height: 48,
-                      paddingLeft: 38,
-                      paddingRight: 14,
-                      background: "transparent",
-                      border: "none",
-                      outline: "none",
-                      fontSize: 15,
-                      fontFamily: "Geist Mono, monospace",
-                      color: "#1a0d2e",
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* Amount */}
-              <div style={{ marginBottom: 16 }}>
-                <label
-                  htmlFor="amount"
-                  style={{
-                    display: "block",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: "#5f259f",
-                    marginBottom: 6,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
-                  }}
-                >
-                  Amount
-                </label>
-                <div
-                  style={{
-                    position: "relative",
-                    borderRadius: 12,
-                    border: errors.amount
-                      ? "1.5px solid #e74c3c"
-                      : "1.5px solid #e8e4f0",
-                    background: "#faf9fc",
-                    display: "flex",
-                    alignItems: "center",
-                    transition: "border-color 0.2s",
-                  }}
-                >
-                  <span
-                    style={{
-                      position: "absolute",
-                      left: 14,
-                      fontSize: 18,
-                      fontWeight: 700,
-                      color: "#5f259f",
-                      fontFamily: "Bricolage Grotesque, sans-serif",
-                    }}
-                  >
-                    ₹
-                  </span>
-                  <input
-                    id="amount"
-                    type="number"
-                    inputMode="decimal"
-                    data-ocid="payment.amount_input"
-                    value={amount}
-                    onChange={(e) => {
-                      setAmount(e.target.value);
-                      if (errors.amount)
-                        setErrors((prev) => ({ ...prev, amount: "" }));
-                    }}
-                    placeholder="0.00"
-                    min="0"
-                    style={{
-                      width: "100%",
-                      height: 56,
-                      paddingLeft: 36,
-                      paddingRight: 14,
-                      background: "transparent",
-                      border: "none",
-                      outline: "none",
-                      fontSize: 22,
-                      fontFamily: "Bricolage Grotesque, sans-serif",
-                      fontWeight: 800,
-                      color: "#1a0d2e",
-                      letterSpacing: "-0.5px",
-                    }}
-                  />
-                </div>
-                {errors.amount && (
-                  <p
-                    style={{
-                      color: "#e74c3c",
-                      fontSize: 11,
-                      marginTop: 5,
-                      fontWeight: 500,
-                    }}
-                    data-ocid="payment.error_state"
-                  >
-                    {errors.amount}
-                  </p>
-                )}
-              </div>
-
-              {/* Note */}
-              <div style={{ marginBottom: 4 }}>
-                <label
-                  htmlFor="note"
-                  style={{
-                    display: "block",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: "#5f259f",
-                    marginBottom: 6,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
-                  }}
-                >
-                  Note{" "}
-                  <span
-                    style={{
-                      color: "#9a8ab0",
-                      fontWeight: 400,
-                      textTransform: "none",
-                      letterSpacing: "normal",
-                    }}
-                  >
-                    (optional)
-                  </span>
-                </label>
-                <div
-                  style={{
-                    position: "relative",
-                    borderRadius: 12,
-                    border: "1.5px solid #e8e4f0",
-                    background: "#faf9fc",
-                    display: "flex",
-                    alignItems: "center",
-                  }}
-                >
-                  <div
-                    style={{
-                      position: "absolute",
-                      left: 12,
-                      color: "#9a8ab0",
-                      display: "flex",
-                    }}
-                  >
-                    <svg
-                      aria-hidden="true"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                    </svg>
-                  </div>
-                  <input
-                    id="note"
-                    type="text"
-                    data-ocid="payment.note_input"
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    placeholder="Add a message"
-                    style={{
-                      width: "100%",
-                      height: 48,
-                      paddingLeft: 38,
-                      paddingRight: 14,
-                      background: "transparent",
-                      border: "none",
-                      outline: "none",
-                      fontSize: 15,
-                      fontFamily: "Sora, sans-serif",
-                      color: "#1a0d2e",
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Quick amount chips */}
-            <div
-              style={{
-                animation: "slide-up-fade 0.35s ease-out 0.1s both",
-                marginTop: 14,
-              }}
-            >
-              <p style={{ color: "#9a8ab0", fontSize: 12, marginBottom: 8 }}>
-                Quick amounts
-              </p>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {[100, 500, 1000, 2000, 5000].map((val) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setAmount(String(val))}
-                    style={{
-                      padding: "7px 14px",
-                      borderRadius: 20,
-                      border:
-                        amount === String(val)
-                          ? "1.5px solid #5f259f"
-                          : "1.5px solid #ddd8ea",
-                      background:
-                        amount === String(val)
-                          ? "rgba(95, 37, 159, 0.08)"
-                          : "white",
-                      color: amount === String(val) ? "#5f259f" : "#5a4a6a",
-                      fontSize: 13,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      fontFamily: "Sora, sans-serif",
-                      transition: "all 0.15s",
-                    }}
-                  >
-                    ₹{val.toLocaleString("en-IN")}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Pay Now button */}
-            <button
-              type="button"
-              data-ocid="payment.submit_button"
-              onClick={handlePay}
-              style={{
-                marginTop: 20,
-                width: "100%",
-                padding: "16px",
-                borderRadius: 14,
-                background: "linear-gradient(135deg, #5f259f, #8b3fc4)",
-                border: "none",
-                color: "white",
-                fontSize: 17,
-                fontWeight: 800,
-                cursor: "pointer",
-                fontFamily: "Bricolage Grotesque, sans-serif",
-                letterSpacing: "-0.3px",
-                boxShadow: "0 6px 24px rgba(95, 37, 159, 0.4)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 8,
-                animation: "slide-up-fade 0.35s ease-out 0.15s both",
-                transition: "transform 0.12s, box-shadow 0.12s",
-              }}
-              onMouseDown={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.transform =
-                  "scale(0.98)";
-                (e.currentTarget as HTMLButtonElement).style.boxShadow =
-                  "0 2px 12px rgba(95, 37, 159, 0.3)";
-              }}
-              onMouseUp={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.transform =
-                  "scale(1)";
-                (e.currentTarget as HTMLButtonElement).style.boxShadow =
-                  "0 6px 24px rgba(95, 37, 159, 0.4)";
-              }}
-            >
-              <svg
-                aria-hidden="true"
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="white"
-                strokeWidth="2.5"
-              >
-                <path d="M12 2L4 6v6c0 5.25 3.5 10.15 8 11.5C16.5 22.15 20 17.25 20 12V6L12 2z" />
-              </svg>
-              Pay Now
-            </button>
-
-            {/* Secure note */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-                marginTop: 12,
-                color: "#9a8ab0",
-                fontSize: 12,
-                animation: "slide-up-fade 0.35s ease-out 0.2s both",
-              }}
-            >
-              <svg
-                aria-hidden="true"
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-              >
-                <path
-                  d="M12 2L4 6v6c0 5.25 3.5 10.15 8 11.5C16.5 22.15 20 17.25 20 12V6L12 2z"
-                  fill="#9a8ab0"
-                />
-              </svg>
-              <span>256-bit SSL · Secured by NPCI BHIM UPI</span>
-            </div>
-
-            {/* Footer */}
-            <footer
-              style={{
-                textAlign: "center",
-                marginTop: 28,
-                paddingBottom: 8,
-                color: "#9a8ab0",
-                fontSize: 11,
-              }}
-            >
-              © {new Date().getFullYear()}. Built with ♥ using{" "}
-              <a
-                href={`https://caffeine.ai?utm_source=caffeine-footer&utm_medium=referral&utm_content=${encodeURIComponent(window.location.hostname)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ color: "#5f259f", fontWeight: 600 }}
-              >
-                caffeine.ai
-              </a>
-            </footer>
-          </div>
-        </main>
+          Proceed to Pay
+        </Button>
       </div>
-    </>
+    </div>
+  );
+}
+
+// ── Amount Entry Screen ──────────────────────────────────
+function AmountScreen({
+  recipientName,
+  mode,
+  onBack,
+  onPay,
+}: {
+  recipientName: string;
+  mode: Mode;
+  onBack: () => void;
+  onPay: (amount: string) => void;
+}) {
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const amountOcid = mode === "qr" ? "qr.amount_input" : "number.amount_input";
+  const payOcid = mode === "qr" ? "qr.pay_button" : "number.pay_button";
+
+  return (
+    <div className="flex flex-col h-full bg-background">
+      <PhonePeHeader onBack={onBack} title="Enter Amount" />
+      <div className="flex-1 flex flex-col p-5 gap-5">
+        {/* Recipient */}
+        <div className="bg-card border border-border rounded-xl p-4 flex items-center gap-3 card-shadow">
+          <div className="w-11 h-11 rounded-full bg-phonepay-avatar flex items-center justify-center text-white font-bold text-sm">
+            {getInitials(recipientName)}
+          </div>
+          <div>
+            <p className="font-semibold text-foreground text-sm">
+              {recipientName}
+            </p>
+            <p className="text-muted-foreground text-xs">UPI Payment</p>
+          </div>
+        </div>
+
+        {/* Amount Input */}
+        <div className="bg-card border border-border rounded-xl p-5 card-shadow">
+          <p className="text-muted-foreground text-xs uppercase tracking-widest mb-3">
+            Enter Amount
+          </p>
+          <div className="flex items-center gap-2">
+            <span className="text-4xl font-display font-bold text-foreground">
+              ₹
+            </span>
+            <Input
+              data-ocid={amountOcid}
+              type="number"
+              placeholder="0"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="border-0 border-b-2 border-border rounded-none text-4xl font-display font-bold text-foreground bg-transparent focus-visible:ring-0 focus-visible:border-primary p-0 h-auto"
+              inputMode="numeric"
+            />
+          </div>
+          <div className="h-px bg-border mt-2" />
+          <Input
+            placeholder="Add a note (optional)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className="border-0 mt-3 text-sm text-muted-foreground bg-transparent focus-visible:ring-0 p-0 h-auto placeholder:text-muted-foreground/60"
+          />
+        </div>
+
+        {/* Quick amounts */}
+        <div className="flex gap-2">
+          {["100", "500", "1000", "2000"].map((q) => (
+            <button
+              key={q}
+              type="button"
+              onClick={() => setAmount(q)}
+              className="flex-1 py-2 bg-card border border-border rounded-lg text-sm font-medium text-foreground hover:bg-accent hover:border-primary transition-colors"
+            >
+              ₹{q}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex-1" />
+
+        <Button
+          data-ocid={payOcid}
+          onClick={() => amount && Number(amount) > 0 && onPay(amount)}
+          disabled={!amount || Number(amount) <= 0}
+          className="w-full bg-phonepay-btn hover:bg-phonepay-btn-hover text-white font-semibold py-3.5 rounded-xl text-base disabled:opacity-40"
+        >
+          Pay ₹{amount || "0"}
+        </Button>
+
+        <p className="text-center text-muted-foreground text-xs">
+          Secured by UPI · NPCI
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ── Number Input Screen ─────────────────────────────────
+function NumberInputScreen({
+  onBack,
+  onVerify,
+}: { onBack: () => void; onVerify: (phone: string) => void }) {
+  const [phone, setPhone] = useState("");
+  const phoneInputId = useId();
+
+  return (
+    <div className="flex flex-col h-full bg-background">
+      <PhonePeHeader onBack={onBack} title="Send Money" />
+      <div className="flex-1 flex flex-col p-5 gap-6">
+        <div>
+          <h2 className="font-display font-bold text-xl text-foreground">
+            Enter Mobile Number
+          </h2>
+          <p className="text-muted-foreground text-sm mt-1">
+            or UPI ID to send money
+          </p>
+        </div>
+
+        <div className="bg-card border border-border rounded-xl p-5 card-shadow">
+          <label
+            htmlFor={phoneInputId}
+            className="text-xs text-muted-foreground uppercase tracking-widest block mb-3"
+          >
+            Mobile / UPI ID
+          </label>
+          <div className="flex items-center gap-3">
+            <Phone size={18} className="text-muted-foreground flex-shrink-0" />
+            <Input
+              id={phoneInputId}
+              data-ocid="number.phone_input"
+              type="tel"
+              placeholder="Enter 10-digit number or UPI ID"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="border-0 border-b border-border rounded-none focus-visible:ring-0 focus-visible:border-primary p-0 h-auto text-base text-foreground bg-transparent"
+              inputMode="tel"
+              maxLength={30}
+            />
+          </div>
+        </div>
+
+        {/* Recent contacts */}
+        <div>
+          <p className="text-xs text-muted-foreground uppercase tracking-widest mb-3">
+            Recent Contacts
+          </p>
+          <div className="flex gap-4">
+            {["Raj", "Priya", "Amit"].map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() =>
+                  setPhone(
+                    `98${Math.floor(10000000 + Math.random() * 89999999)}`,
+                  )
+                }
+                className="flex flex-col items-center gap-1.5"
+              >
+                <div className="w-12 h-12 rounded-full bg-phonepay-avatar flex items-center justify-center text-white font-bold text-sm">
+                  {name[0]}
+                </div>
+                <span className="text-xs text-foreground">{name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex-1" />
+
+        <Button
+          data-ocid="number.verify_button"
+          onClick={() => phone.length >= 6 && onVerify(phone)}
+          disabled={phone.length < 6}
+          className="w-full bg-phonepay-btn hover:bg-phonepay-btn-hover text-white font-semibold py-3.5 rounded-xl text-base disabled:opacity-40"
+        >
+          Verify & Continue
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ── Number Verifying Screen ──────────────────────────────
+function NumberVerifyingScreen() {
+  return (
+    <div className="flex flex-col h-full bg-background">
+      <PhonePeHeader title="Verifying..." />
+      <div className="flex-1 flex flex-col items-center justify-center gap-6 p-6">
+        <div className="relative">
+          <motion.div
+            className="w-20 h-20 rounded-full border-4 border-phonepay-accent border-t-transparent"
+            animate={{ rotate: 360 }}
+            transition={{
+              duration: 0.9,
+              repeat: Number.POSITIVE_INFINITY,
+              ease: "linear",
+            }}
+          />
+          <div className="absolute inset-0 flex items-center justify-center">
+            <Shield size={24} className="text-primary" />
+          </div>
+        </div>
+        <div className="text-center">
+          <p className="font-semibold text-foreground text-base">
+            Verifying UPI ID...
+          </p>
+          <p className="text-muted-foreground text-sm mt-1">
+            Connecting to NPCI servers
+          </p>
+        </div>
+        {["Fetching UPI details", "Validating account", "Checking limits"].map(
+          (step, i) => (
+            <motion.div
+              key={step}
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: i * 0.4 }}
+              className="flex items-center gap-2 text-sm text-muted-foreground"
+            >
+              <motion.div
+                className="w-1.5 h-1.5 rounded-full bg-primary"
+                animate={{ opacity: [0.4, 1, 0.4] }}
+                transition={{
+                  duration: 1,
+                  repeat: Number.POSITIVE_INFINITY,
+                  delay: i * 0.4,
+                }}
+              />
+              {step}
+            </motion.div>
+          ),
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Number Confirm Screen ───────────────────────────────
+function NumberConfirmScreen({
+  phone,
+  contactName,
+  onBack,
+  onProceed,
+}: {
+  phone: string;
+  contactName: string;
+  onBack: () => void;
+  onProceed: () => void;
+}) {
+  return (
+    <div className="flex flex-col h-full bg-background">
+      <PhonePeHeader onBack={onBack} title="Contact Verified" />
+      <div className="flex-1 flex flex-col items-center justify-center p-6 gap-6">
+        <motion.div
+          initial={{ scale: 0.6, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 280, damping: 20 }}
+          className="flex flex-col items-center gap-4"
+        >
+          {/* Avatar */}
+          <div className="relative">
+            <div className="w-20 h-20 rounded-full bg-phonepay-avatar flex items-center justify-center text-white font-bold text-2xl">
+              {getInitials(contactName)}
+            </div>
+            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-green-500 border-2 border-background flex items-center justify-center">
+              <CheckCircle2 size={14} className="text-white" />
+            </div>
+            <motion.div
+              className="absolute inset-0 rounded-full border-2 border-green-400"
+              animate={{ scale: [1, 1.4], opacity: [0.6, 0] }}
+              transition={{ duration: 1.2, repeat: Number.POSITIVE_INFINITY }}
+            />
+          </div>
+
+          <div className="text-center">
+            <p className="font-display font-bold text-xl text-foreground">
+              {contactName}
+            </p>
+            <p className="text-muted-foreground text-sm mt-0.5">{phone}</p>
+            <p className="text-muted-foreground text-xs mt-1">
+              {phone.replace(/\D/g, "").slice(-4)}@ybl · PhonePe UPI
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1.5 bg-green-50 border border-green-200 rounded-lg px-3 py-2">
+            <CheckCircle2 size={14} className="text-green-600" />
+            <span className="text-green-700 text-xs">
+              Account Verified · Active
+            </span>
+          </div>
+        </motion.div>
+
+        <Button
+          data-ocid="number.proceed_button"
+          onClick={onProceed}
+          className="w-full bg-phonepay-btn hover:bg-phonepay-btn-hover text-white font-semibold py-3 rounded-xl text-base"
+        >
+          Proceed to Pay
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ── Processing Screen ───────────────────────────────────
+const PROCESSING_STEPS = [
+  { label: "Connecting to bank...", icon: "🔗" },
+  { label: "Verifying UPI PIN...", icon: "🔐" },
+  { label: "Transferring funds...", icon: "💸" },
+  { label: "Finalizing transaction...", icon: "✅" },
+];
+
+function ProcessingScreen({
+  amount,
+  recipient,
+  onDone,
+}: { amount: string; recipient: string; onDone: () => void }) {
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    PROCESSING_STEPS.forEach((_, i) => {
+      if (i > 0) {
+        timers.push(setTimeout(() => setStep(i), i * 700));
+      }
+    });
+    timers.push(setTimeout(onDone, PROCESSING_STEPS.length * 700 + 300));
+    return () => timers.forEach(clearTimeout);
+  }, [onDone]);
+
+  return (
+    <div
+      data-ocid="processing.loading_state"
+      className="flex flex-col h-full bg-phonepay-header items-center justify-center p-6 gap-8"
+    >
+      {/* Spinner */}
+      <div className="relative">
+        <motion.div
+          className="w-24 h-24 rounded-full border-4 border-white/30 border-t-white"
+          animate={{ rotate: 360 }}
+          transition={{
+            duration: 0.8,
+            repeat: Number.POSITIVE_INFINITY,
+            ease: "linear",
+          }}
+        />
+        <motion.div
+          className="absolute inset-3 rounded-full border-4 border-white/20 border-b-white/60"
+          animate={{ rotate: -360 }}
+          transition={{
+            duration: 1.2,
+            repeat: Number.POSITIVE_INFINITY,
+            ease: "linear",
+          }}
+        />
+        <div className="absolute inset-0 flex items-center justify-center">
+          <span className="text-white text-2xl">₹</span>
+        </div>
+      </div>
+
+      <div className="text-center">
+        <p className="text-white/70 text-sm">Sending</p>
+        <p className="text-white font-display font-bold text-3xl mt-0.5">
+          ₹{amount}
+        </p>
+        <p className="text-white/60 text-sm mt-1">to {recipient}</p>
+      </div>
+
+      {/* Steps */}
+      <div className="w-full max-w-xs flex flex-col gap-3">
+        {PROCESSING_STEPS.map((s, i) => (
+          <motion.div
+            key={s.label}
+            initial={{ opacity: 0, x: -12 }}
+            animate={{ opacity: i <= step ? 1 : 0.3, x: 0 }}
+            transition={{ delay: i * 0.1 }}
+            className="flex items-center gap-3"
+          >
+            <div
+              className={`w-7 h-7 rounded-full flex items-center justify-center text-sm transition-all duration-300 ${
+                i < step
+                  ? "bg-green-400"
+                  : i === step
+                    ? "bg-white/30 animate-pulse"
+                    : "bg-white/10"
+              }`}
+            >
+              {i < step ? "✓" : s.icon}
+            </div>
+            <span
+              className={`text-sm font-medium transition-colors duration-300 ${
+                i <= step ? "text-white" : "text-white/40"
+              }`}
+            >
+              {s.label}
+            </span>
+          </motion.div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Success Screen ───────────────────────────────────────
+function SuccessScreen({
+  amount,
+  recipient,
+  onDone,
+}: {
+  amount: string;
+  recipient: string;
+  onDone: () => void;
+}) {
+  const upiRef = useRef(generateUpiRef());
+  const timestamp = useRef(formatTimestamp());
+
+  return (
+    <motion.div
+      data-ocid="success.success_state"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="flex flex-col h-full bg-phonepay-header"
+    >
+      <StatusBar />
+      <div className="flex-1 flex flex-col items-center justify-center p-6 gap-6">
+        {/* Checkmark */}
+        <motion.div
+          initial={{ scale: 0 }}
+          animate={{ scale: 1 }}
+          transition={{
+            type: "spring",
+            stiffness: 220,
+            damping: 15,
+            delay: 0.1,
+          }}
+          className="relative"
+        >
+          <div className="w-24 h-24 rounded-full bg-white/20 border-2 border-white/40 flex items-center justify-center">
+            <motion.div
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{
+                type: "spring",
+                stiffness: 300,
+                damping: 18,
+                delay: 0.3,
+              }}
+            >
+              <CheckCircle2 size={52} className="text-white" />
+            </motion.div>
+          </div>
+          {/* Ripple rings */}
+          {RIPPLE_DELAYS.map((delay) => (
+            <motion.div
+              key={delay}
+              className="absolute inset-0 rounded-full border-2 border-white/30"
+              animate={{ scale: [1, 1.8], opacity: [0.4, 0] }}
+              transition={{
+                duration: 1.5,
+                repeat: Number.POSITIVE_INFINITY,
+                delay,
+              }}
+            />
+          ))}
+        </motion.div>
+
+        {/* Amount */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="text-center"
+        >
+          <p className="text-white/70 text-sm font-medium">
+            Payment Successful!
+          </p>
+          <p className="text-white font-display font-black text-5xl mt-1">
+            ₹{amount}
+          </p>
+          <p className="text-white/80 text-base mt-2">{recipient}</p>
+        </motion.div>
+
+        {/* Receipt card */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.55 }}
+          className="w-full bg-white/10 border border-white/20 rounded-2xl p-4 backdrop-blur-sm"
+        >
+          {[
+            { label: "UPI Reference", value: upiRef.current },
+            { label: "Bank", value: "HDFC Bank" },
+            { label: "Date & Time", value: timestamp.current },
+            { label: "Payment Mode", value: "UPI" },
+          ].map(({ label, value }) => (
+            <div
+              key={label}
+              className="flex justify-between items-center py-2 border-b border-white/10 last:border-0"
+            >
+              <span className="text-white/60 text-xs">{label}</span>
+              <span className="text-white text-xs font-medium font-mono-tech">
+                {value}
+              </span>
+            </div>
+          ))}
+        </motion.div>
+      </div>
+
+      {/* Bottom actions */}
+      <div className="p-5 flex flex-col gap-3">
+        <Button
+          data-ocid="success.done_button"
+          onClick={onDone}
+          className="w-full bg-white text-primary hover:bg-white/90 font-bold py-3.5 rounded-xl text-base"
+        >
+          Done
+        </Button>
+        <p className="text-center text-white/50 text-xs">
+          Take a screenshot to share
+        </p>
+        <p className="text-center text-white/30 text-xs">
+          © {new Date().getFullYear()}. Built with love using{" "}
+          <a
+            href={`https://caffeine.ai?utm_source=caffeine-footer&utm_medium=referral&utm_content=${encodeURIComponent(window.location.hostname)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            caffeine.ai
+          </a>
+        </p>
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Recent Transactions (static) ───────────────────────────
+const RECENT_TRANSACTIONS = [
+  {
+    name: "Raj Medical Store",
+    amount: "₹450",
+    time: "Today, 9:12 AM",
+    color: "bg-red-100 text-red-600",
+  },
+  {
+    name: "Priya Sharma",
+    amount: "₹1,200",
+    time: "Yesterday",
+    color: "bg-blue-100 text-blue-600",
+  },
+  {
+    name: "Gupta Kirana",
+    amount: "₹85",
+    time: "2 days ago",
+    color: "bg-green-100 text-green-600",
+  },
+] as const;
+
+// ── Home Screen ─────────────────────────────────────────
+function HomeScreen({
+  onQR,
+  onNumber,
+}: { onQR: () => void; onNumber: () => void }) {
+  return (
+    <div className="flex flex-col h-full bg-background">
+      {/* Header */}
+      <div className="bg-phonepay-header">
+        <StatusBar />
+        <div className="px-5 pb-5">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="w-8 h-8 bg-white rounded-full flex items-center justify-center">
+              <span className="text-xs font-black text-purple-700">Pe</span>
+            </div>
+            <span className="font-display font-bold text-2xl text-white tracking-tight">
+              PhonePe
+            </span>
+            <span className="text-[9px] bg-white/20 border border-white/30 rounded px-1.5 py-0.5 font-semibold uppercase tracking-wide text-white">
+              UPI
+            </span>
+          </div>
+
+          {/* Balance */}
+          <div className="bg-white/10 border border-white/20 rounded-xl p-3 flex justify-between items-center">
+            <div>
+              <p className="text-white/60 text-xs">Account Balance</p>
+              <p className="text-white font-display font-bold text-xl">
+                ₹12,540.00
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-white/60 text-xs">HDFC Bank</p>
+              <p className="text-white/80 text-xs">••••7821</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Body */}
+      <div className="flex-1 p-5 flex flex-col gap-5 overflow-y-auto">
+        <div>
+          <p className="text-muted-foreground text-xs uppercase tracking-widest mb-3">
+            Send Money
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            {/* QR Card */}
+            <motion.button
+              type="button"
+              data-ocid="home.qr_button"
+              whileTap={{ scale: 0.96 }}
+              whileHover={{ scale: 1.02 }}
+              onClick={onQR}
+              className="bg-card border border-border rounded-2xl p-5 flex flex-col items-center gap-3 card-shadow hover:border-primary transition-colors text-left"
+            >
+              <div className="w-14 h-14 rounded-2xl bg-phonepay-light flex items-center justify-center">
+                <QrCode size={28} className="text-primary" />
+              </div>
+              <div className="text-center">
+                <p className="font-semibold text-foreground text-sm">Scan QR</p>
+                <p className="text-muted-foreground text-xs mt-0.5">
+                  Pay any merchant
+                </p>
+              </div>
+            </motion.button>
+
+            {/* Number Card */}
+            <motion.button
+              type="button"
+              data-ocid="home.number_button"
+              whileTap={{ scale: 0.96 }}
+              whileHover={{ scale: 1.02 }}
+              onClick={onNumber}
+              className="bg-card border border-border rounded-2xl p-5 flex flex-col items-center gap-3 card-shadow hover:border-primary transition-colors text-left"
+            >
+              <div className="w-14 h-14 rounded-2xl bg-phonepay-light flex items-center justify-center">
+                <Phone size={28} className="text-primary" />
+              </div>
+              <div className="text-center">
+                <p className="font-semibold text-foreground text-sm">
+                  Send Money
+                </p>
+                <p className="text-muted-foreground text-xs mt-0.5">
+                  To number / UPI ID
+                </p>
+              </div>
+            </motion.button>
+          </div>
+        </div>
+
+        {/* Recent transactions */}
+        <div>
+          <p className="text-muted-foreground text-xs uppercase tracking-widest mb-3">
+            Recent Transactions
+          </p>
+          <div className="flex flex-col gap-2">
+            {RECENT_TRANSACTIONS.map((tx) => (
+              <div
+                key={tx.name}
+                className="bg-card border border-border rounded-xl p-3 flex items-center gap-3 card-shadow"
+              >
+                <div
+                  className={`w-9 h-9 rounded-full ${tx.color} flex items-center justify-center font-bold text-sm`}
+                >
+                  {tx.name[0]}
+                </div>
+                <div className="flex-1">
+                  <p className="text-foreground text-sm font-medium">
+                    {tx.name}
+                  </p>
+                  <p className="text-muted-foreground text-xs">{tx.time}</p>
+                </div>
+                <p className="text-red-500 text-sm font-semibold">
+                  -{tx.amount}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Footer */}
+      <div className="p-4 border-t border-border">
+        <p className="text-center text-muted-foreground text-xs">
+          © {new Date().getFullYear()}. Built with ♥ using{" "}
+          <a
+            href={`https://caffeine.ai?utm_source=caffeine-footer&utm_medium=referral&utm_content=${encodeURIComponent(window.location.hostname)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline text-primary"
+          >
+            caffeine.ai
+          </a>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ── Root Component ───────────────────────────────────────
+export default function PrankPhonePe() {
+  const [screen, setScreen] = useState<Screen>("home");
+  const [amount, setAmount] = useState("");
+  const [recipientName, setRecipientName] = useState("");
+  const [phone, setPhone] = useState("");
+  const merchantName = useRef(
+    FAKE_NAMES[Math.floor(Math.random() * FAKE_NAMES.length)],
+  );
+
+  function reset() {
+    setScreen("home");
+    setAmount("");
+    setRecipientName("");
+    setPhone("");
+    merchantName.current =
+      FAKE_NAMES[Math.floor(Math.random() * FAKE_NAMES.length)];
+  }
+
+  function handleQRScanned() {
+    setRecipientName(merchantName.current);
+    setScreen("qr_confirm");
+  }
+
+  function handleNumberVerify(ph: string) {
+    setPhone(ph);
+    setScreen("number_verifying");
+    const name = USER_NAMES[Math.floor(Math.random() * USER_NAMES.length)];
+    setTimeout(() => {
+      setRecipientName(name);
+      setScreen("number_confirm");
+    }, 1800);
+  }
+
+  function handlePay(amt: string) {
+    setAmount(amt);
+    setScreen("processing");
+  }
+
+  const slideVariants = {
+    initial: { opacity: 0, x: 24 },
+    animate: { opacity: 1, x: 0 },
+    exit: { opacity: 0, x: -24 },
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-200 flex items-center justify-center p-4">
+      {/* Phone frame */}
+      <div
+        className="relative bg-background overflow-hidden"
+        style={{
+          width: "min(100%, 390px)",
+          height: "min(100vh, 780px)",
+          borderRadius: "2.5rem",
+          boxShadow:
+            "0 32px 80px rgba(0,0,0,0.35), 0 0 0 1px rgba(0,0,0,0.08), inset 0 0 0 1px rgba(255,255,255,0.12)",
+        }}
+      >
+        {/* Notch */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-24 h-7 bg-gray-950 rounded-b-2xl z-50" />
+
+        <AnimatePresence mode="wait">
+          {screen === "home" && (
+            <motion.div
+              key="home"
+              {...slideVariants}
+              transition={{ duration: 0.22 }}
+              className="absolute inset-0"
+            >
+              <HomeScreen
+                onQR={() => setScreen("qr_scan")}
+                onNumber={() => setScreen("number_input")}
+              />
+            </motion.div>
+          )}
+
+          {screen === "qr_scan" && (
+            <motion.div
+              key="qr_scan"
+              {...slideVariants}
+              transition={{ duration: 0.22 }}
+              className="absolute inset-0"
+            >
+              <QRScannerScreen
+                onBack={() => setScreen("home")}
+                onScanned={handleQRScanned}
+              />
+            </motion.div>
+          )}
+
+          {screen === "qr_confirm" && (
+            <motion.div
+              key="qr_confirm"
+              {...slideVariants}
+              transition={{ duration: 0.22 }}
+              className="absolute inset-0"
+            >
+              <QRConfirmScreen
+                merchantName={merchantName.current}
+                onBack={() => setScreen("qr_scan")}
+                onProceed={() => setScreen("qr_amount")}
+              />
+            </motion.div>
+          )}
+
+          {screen === "qr_amount" && (
+            <motion.div
+              key="qr_amount"
+              {...slideVariants}
+              transition={{ duration: 0.22 }}
+              className="absolute inset-0"
+            >
+              <AmountScreen
+                recipientName={recipientName}
+                mode="qr"
+                onBack={() => setScreen("qr_confirm")}
+                onPay={handlePay}
+              />
+            </motion.div>
+          )}
+
+          {screen === "number_input" && (
+            <motion.div
+              key="number_input"
+              {...slideVariants}
+              transition={{ duration: 0.22 }}
+              className="absolute inset-0"
+            >
+              <NumberInputScreen
+                onBack={() => setScreen("home")}
+                onVerify={handleNumberVerify}
+              />
+            </motion.div>
+          )}
+
+          {screen === "number_verifying" && (
+            <motion.div
+              key="number_verifying"
+              {...slideVariants}
+              transition={{ duration: 0.22 }}
+              className="absolute inset-0"
+            >
+              <NumberVerifyingScreen />
+            </motion.div>
+          )}
+
+          {screen === "number_confirm" && (
+            <motion.div
+              key="number_confirm"
+              {...slideVariants}
+              transition={{ duration: 0.22 }}
+              className="absolute inset-0"
+            >
+              <NumberConfirmScreen
+                phone={phone}
+                contactName={recipientName}
+                onBack={() => setScreen("number_input")}
+                onProceed={() => setScreen("number_amount")}
+              />
+            </motion.div>
+          )}
+
+          {screen === "number_amount" && (
+            <motion.div
+              key="number_amount"
+              {...slideVariants}
+              transition={{ duration: 0.22 }}
+              className="absolute inset-0"
+            >
+              <AmountScreen
+                recipientName={recipientName}
+                mode="number"
+                onBack={() => setScreen("number_confirm")}
+                onPay={handlePay}
+              />
+            </motion.div>
+          )}
+
+          {screen === "processing" && (
+            <motion.div
+              key="processing"
+              {...slideVariants}
+              transition={{ duration: 0.22 }}
+              className="absolute inset-0"
+            >
+              <ProcessingScreen
+                amount={amount}
+                recipient={recipientName}
+                onDone={() => setScreen("success")}
+              />
+            </motion.div>
+          )}
+
+          {screen === "success" && (
+            <motion.div
+              key="success"
+              {...slideVariants}
+              transition={{ duration: 0.22 }}
+              className="absolute inset-0"
+            >
+              <SuccessScreen
+                amount={amount}
+                recipient={recipientName}
+                onDone={reset}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
   );
 }

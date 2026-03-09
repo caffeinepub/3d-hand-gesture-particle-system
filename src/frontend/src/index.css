@@ -118,6 +118,46 @@
     font-family: "Sora", sans-serif;
   }
 
+  /* PhonePe header purple (replaces hardcoded #5f259f) */
+  .bg-phonepay-header {
+    background: linear-gradient(
+      160deg,
+      oklch(0.28 0.22 305) 0%,
+      oklch(0.38 0.2 305) 60%,
+      oklch(0.42 0.19 302) 100%
+    );
+  }
+
+  /* Accent line color in QR scanner */
+  .bg-phonepay-accent {
+    background-color: oklch(0.72 0.22 305);
+  }
+  .border-phonepay-accent {
+    border-color: oklch(0.72 0.22 305);
+  }
+
+  /* Pay button */
+  .bg-phonepay-btn {
+    background-color: oklch(0.38 0.2 305);
+  }
+  .hover\:bg-phonepay-btn-hover:hover {
+    background-color: oklch(0.32 0.22 305);
+  }
+
+  /* Avatar background */
+  .bg-phonepay-avatar {
+    background: linear-gradient(
+      135deg,
+      oklch(0.38 0.2 305) 0%,
+      oklch(0.48 0.18 295) 100%
+    );
+  }
+
+  /* Light purple tint for icon backgrounds */
+  .bg-phonepay-light {
+    background-color: oklch(0.93 0.06 305);
+  }
+
   /* PhonePe purple gradient */
   .bg-phonepay-gradient {
     background: linear-gradient(
@@ -307,7 +347,7 @@
   animation: x-draw 0.4s ease-out 0.35s forwards;
 }
 
-/* ── New prank payment app animations ───────────────────────── */
+/* ── Prank payment app animations ───────────────────────── */
 
 @keyframes spin {
   from {
